@@ -70,9 +70,22 @@ const JOIN = new Set(['and', 'but', 'so', 'or'])
 const TIME_START = new Set('every last next this yesterday today tonight tomorrow'.split(' '))
 const TIME_WORD =
   /^(?:\d+|o'clock|morning|afternoon|evening|night|noon|midnight|weekend|week|month|year|day|half|quarter|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december|christmas|easter|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)$/
+/** 期間（for days / for an hour / for ages など） */
+const DURATION = /^(?:\d+|seconds?|minutes?|hours?|days?|weeks?|months?|years?|ages|decades?|while|ever)$/
+
 function isTime(phrase: Token[]) {
   const ws = words(phrase)
-  return TIME_START.has(ws[0]) || (['at', 'on', 'in', 'during'].includes(ws[0]) && ws.slice(1).some((w) => TIME_WORD.test(w)))
+  return (
+    TIME_START.has(ws[0]) ||
+    (['at', 'on', 'in', 'during'].includes(ws[0]) && ws.slice(1).some((w) => TIME_WORD.test(w))) ||
+    (ws[0] === 'for' && ws.slice(1).some((w) => DURATION.test(w)))
+  )
+}
+
+/** はっきり場所を表す語句か（in the flat / at the market / in our garden）。in ink のような冠詞のないものは含めない */
+function isPlace(phrase: Token[]) {
+  const ws = words(phrase)
+  return ['in', 'at'].includes(ws[0]) && /^(?:the|a|an|my|our|your|his|her|their)$/.test(ws[1] ?? '') && ws.length <= 4
 }
 
 /** 「, so」「, but」のように、読点のあとで次の文を始める語 */
@@ -124,29 +137,36 @@ export function otherOrders(tokens: Token[]): Token[][] {
     }
     // 文の最後に時・場所の語句が 2 つ続くとき（… every Sunday morning at exactly nine o'clock）は、
     // 2 つの順番を入れ替えても、どちらか（または両方）を文の頭に出してもよい
-    // ただし、どちらも「時」を表す語句のときだけ（in ink や on a breadstick のように動詞と結びついた語句は動かさない）
-    const isPhrase = (from: number, to: number) =>
-      to - from <= 5 &&
-      MOVABLE.has(firstWord(tokens[from])) &&
-      !tokens.slice(from + 1, to).some((t) => MOVABLE.has(firstWord(t))) &&
-      isTime(tokens.slice(from, to))
+    // ただし、どちらも「時」の語句か、「場所 ＋ 時」のときだけ
+    // （in ink や on a breadstick のように動詞と結びついた語句は動かさない）
+    const kind = (from: number, to: number): 'time' | 'place' | null => {
+      if (to - from > 5) return null
+      if (!MOVABLE.has(firstWord(tokens[from])) && firstWord(tokens[from]) !== 'for') return null
+      if (tokens.slice(from + 1, to).some((t) => MOVABLE.has(firstWord(t)) || firstWord(t) === 'for')) return null
+      const phrase = tokens.slice(from, to)
+      return isTime(phrase) ? 'time' : isPlace(phrase) ? 'place' : null
+    }
+    const isPhrase = (from: number, to: number) => kind(from, to) !== null
     for (let k2 = e - 1; k2 >= Math.max(lead + 3, e - 5); k2--) {
       if (!isPhrase(k2, e)) continue
       for (let k1 = k2 - 1; k1 >= Math.max(lead + 2, k2 - 5); k1--) {
         if (!isPhrase(k1, k2)) continue
         const rest = tokens.slice(lead, k1)
+        const kinds = [kind(k1, k2), kind(k2, e)]
+        if (!kinds.includes('time')) break // 場所 ＋ 場所 は動かさない
         if (rest.some((t) => /[,.?!;:]$/.test(t.display))) break
         if (words(rest).some((w) => CLAUSE.has(w)) || BOUND.has(words(rest)[words(rest).length - 1])) break
         const a = tokens.slice(k1, k2)
         const b = tokens.slice(k2, e)
         const head = tokens.slice(0, lead)
         const tail = tokens.slice(e)
+        const bothTime = kinds[0] === 'time' && kinds[1] === 'time'
         for (const order of [
           [...rest, ...b, ...a],
           [...b, ...rest, ...a],
           [...a, ...rest, ...b],
-          [...a, ...b, ...rest],
-          [...b, ...a, ...rest],
+          // 2 つとも文の頭に出すのは、どちらも「時」のときだけ（In the flat for days, … は不自然）
+          ...(bothTime ? [[...a, ...b, ...rest], [...b, ...a, ...rest]] : []),
         ])
           out.push([...head, ...order, ...tail])
         break
