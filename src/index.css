@@ -831,22 +831,169 @@ button:disabled {
 
 .reward-list li {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
 }
 
-.reward-list li > div {
-  flex: 1;
+.reward-list li.ready {
+  border-color: #e0a066;
+  background: linear-gradient(180deg, #fff8ee, var(--surface));
+}
+
+.reward-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.reward-list .bar {
+  height: 8px;
+}
+
+.reward-list .bar-fill {
+  background: #e0a066;
+}
+
+.reward-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.get-btn {
+  background: #d4862f;
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+.delete-link {
+  color: var(--text-faint);
+  margin-left: auto;
+}
+
+/* 手に入れたごほうび */
+.shelf {
+  list-style: none;
   display: flex;
   flex-direction: column;
+  gap: 8px;
 }
 
-.reward-list .primary-btn {
-  padding: 6px 14px;
+.shelf li {
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: #fff8ee;
+  border: 1px solid #f0d9bd;
+}
+
+.shelf-meta {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+.stars {
+  color: #e0a066;
+  letter-spacing: 2px;
+}
+
+.shelf-comment {
+  margin-top: 4px;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+/* ごほうびゲットの画面 */
+.reward-get {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.reward-card {
+  position: relative;
+  width: min(100%, 380px);
+  padding: 22px 20px 20px;
+  border-radius: 20px;
+  background: var(--surface);
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  animation: pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.gift {
+  font-size: 3.2rem;
+  animation: bounce 0.9s ease-out 0.3s 2;
+}
+
+.get-title {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: #b5651d;
+}
+
+.get-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin: 6px 0 10px;
+}
+
+.get-effort {
+  font-size: 0.9rem;
+  line-height: 1.8;
+  margin-bottom: 14px;
+}
+
+.star-input {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.star-input button {
+  font-size: 2rem;
+  color: var(--border);
+  line-height: 1;
+}
+
+.star-input button.on {
+  color: #e0a066;
+}
+
+.get-comment {
+  width: 100%;
+  margin-bottom: 14px;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+}
+
+.reward-card .primary-btn {
+  width: 100%;
+  background: #d4862f;
 }
 
 .icon-btn {
@@ -1060,4 +1207,9 @@ button:disabled {
   font-weight: 600;
   font-size: 0.9rem;
   text-align: left;
+}
+
+.reward-head > span {
+  flex: none;
+  white-space: nowrap;
 }

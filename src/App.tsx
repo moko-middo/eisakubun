@@ -302,7 +302,18 @@ export default function App() {
             const best = LEVELS.indexOf(level) > LEVELS.indexOf(progos.best) ? level : progos.best
             setProgos({ last: level, best, pending: false })
           }}
-          onBuy={(r) => addEntry(r.name, -r.price)}
+          onBuy={(r) => {
+            const id = crypto.randomUUID()
+            setEntries((prev) => [...prev, { id, at: new Date().toISOString(), label: r.name, amount: -r.price, reward: {} }])
+            // 受け取ったごほうびは「ほしいもの」から「手に入れたごほうび」へ
+            setRewards((prev) => prev.filter((x) => x.id !== r.id))
+            goalFeedback(sound)
+            return id
+          }}
+          onRate={(id, stars, comment) =>
+            setEntries((prev) => prev.map((e) => (e.id === id ? { ...e, reward: { stars, comment } } : e)))
+          }
+          effort={{ answers: logs.length, days: new Set(logs.map((l) => localDate(new Date(l.at)))).size }}
           onAddReward={(name, price) => setRewards((prev) => [...prev, { id: crypto.randomUUID(), name, price }])}
           onDeleteReward={(id) => setRewards((prev) => prev.filter((r) => r.id !== id))}
         />

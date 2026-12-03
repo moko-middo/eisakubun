@@ -18,7 +18,11 @@ interface Props {
   progos: Progos
   onTakeProgos: () => void
   onProgosResult: (level: Level) => void
-  onBuy: (r: Reward) => void
+  /** ごほうびを受け取る。記録した出入りの id を返す */
+  onBuy: (r: Reward) => string
+  onRate: (entryId: string, stars: number, comment: string) => void
+  /** これまでの努力（解いた問題数・解いた日数） */
+  effort: { answers: number; days: number }
   onAddReward: (name: string, price: number) => void
   onDeleteReward: (id: string) => void
 }
@@ -37,6 +41,9 @@ export function Rewards(props: Props) {
   const [price, setPrice] = useState('')
   const [result, setResult] = useState<Level>(progos.last)
   const [showAll, setShowAll] = useState(false)
+  // 受け取ったばかりのごほうび（お祝いの画面を出す）
+  const [got, setGot] = useState<{ id: string; name: string; price: number } | null>(null)
+  const shelf = entries.filter((e) => e.reward).sort((a, b) => b.at.localeCompare(a.at))
   const earned = days.reduce((s, d) => s + d.total, 0)
   const spent = entries.filter((e) => e.amount < 0).reduce((s, e) => s - e.amount, 0)
 
@@ -44,7 +51,7 @@ export function Rewards(props: Props) {
     ...days
       .filter((d) => d.total > 0)
       .map((d) => ({ key: `d${d.date}`, at: `${d.date}T23:59:59`, label: 'かせいだ', detail: d.lines, amount: d.total })),
-    ...entries.map((e) => ({ key: e.id, at: e.at, label: e.label, detail: [], amount: e.amount })),
+    ...entries.map((e) => ({ key: e.id, at: e.at, label: e.reward ? `🎁 ${e.label}` : e.label, detail: [], amount: e.amount })),
   ]
     .sort((a, b) => b.at.localeCompare(a.at))
 
@@ -120,27 +127,38 @@ export function Rewards(props: Props) {
       <h3 className="section-title">自分へのごほうび</h3>
       {rewards.length === 0 && <p className="muted small">貯まったら使いたいごほうびを登録しておきましょう。</p>}
       <ul className="reward-list">
-        {rewards.map((r) => (
-          <li key={r.id}>
-            <div>
-              <strong>{r.name}</strong>
-              <span className="muted small">{yen(r.price)}</span>
-            </div>
-            {balance >= r.price ? (
-              <button
-                className="primary-btn"
-                onClick={() => confirm(`「${r.name}」に ${yen(r.price)} 使いますか？`) && props.onBuy(r)}
-              >
-                買った
-              </button>
-            ) : (
-              <span className="muted small">あと {yen(r.price - balance)}</span>
-            )}
-            <button className="icon-btn" aria-label="削除" onClick={() => confirm(`「${r.name}」を消しますか？`) && props.onDeleteReward(r.id)}>
-              ×
-            </button>
-          </li>
-        ))}
+        {rewards.map((r) => {
+          const ready = balance >= r.price
+          return (
+            <li key={r.id} className={ready ? 'ready' : ''}>
+              <div className="reward-head">
+                <strong>{r.name}</strong>
+                <span>{yen(r.price)}</span>
+              </div>
+              <div className="bar">
+                <div className="bar-fill" style={{ width: `${Math.min(100, (Math.max(balance, 0) / r.price) * 100)}%` }} />
+              </div>
+              <div className="reward-foot">
+                {ready ? (
+                  <button
+                    className="primary-btn get-btn"
+                    onClick={() => {
+                      if (!confirm(`「${r.name}」を受け取って、${yen(r.price)} 使いますか？`)) return
+                      setGot({ id: props.onBuy(r), name: r.name, price: r.price })
+                    }}
+                  >
+                    🎁 ごほうびを受け取る
+                  </button>
+                ) : (
+                  <span className="muted small">あと {yen(r.price - balance)}（{Math.floor((Math.max(balance, 0) / r.price) * 100)}%）</span>
+                )}
+                <button className="link-btn small delete-link" onClick={() => confirm(`「${r.name}」をリストから消しますか？`) && props.onDeleteReward(r.id)}>
+                  削除
+                </button>
+              </div>
+            </li>
+          )
+        })}
       </ul>
       <form className="reward-form" onSubmit={addReward}>
         <input placeholder="例：カフェでケーキ" value={name} onChange={(e) => setName(e.target.value)} aria-label="ごほうびの名前" />
@@ -156,6 +174,27 @@ export function Rewards(props: Props) {
           追加
         </button>
       </form>
+
+      {shelf.length > 0 && (
+        <>
+          <h3 className="section-title">🏆 手に入れたごほうび</h3>
+          <ul className="shelf">
+            {shelf.map((e) => (
+              <li key={e.id}>
+                <div className="reward-head">
+                  <strong>🎁 {e.label}</strong>
+                  <span className="muted small">{md(e.at)}</span>
+                </div>
+                <div className="shelf-meta">
+                  <span className="stars">{e.reward?.stars ? '★'.repeat(e.reward.stars) + '☆'.repeat(5 - e.reward.stars) : ''}</span>
+                  <span className="muted small">{yen(-e.amount)}</span>
+                </div>
+                {e.reward?.comment && <p className="shelf-comment">「{e.reward.comment}」</p>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       <h3 className="section-title">お金の出入り</h3>
       <ul className="history">
@@ -193,6 +232,78 @@ export function Rewards(props: Props) {
           <li>30日連続ごと：+1,000円</li>
         </ul>
       </details>
+      {got && (
+        <RewardGet
+          name={got.name}
+          price={got.price}
+          effort={props.effort}
+          onClose={(stars, comment) => {
+            props.onRate(got.id, stars, comment)
+            setGot(null)
+          }}
+        />
+      )}
     </section>
+  )
+}
+
+const COLORS = ['#2f6f5e', '#ffe27a', '#e0a066', '#6fbfa6', '#ef7a66', '#7a4fb0']
+
+/** ごほうびを受け取ったときのお祝い。満足度とひとことを残せる */
+function RewardGet(props: {
+  name: string
+  price: number
+  effort: { answers: number; days: number }
+  onClose: (stars: number, comment: string) => void
+}) {
+  const [stars, setStars] = useState(5)
+  const [comment, setComment] = useState('')
+  const [pieces] = useState(() =>
+    Array.from({ length: 80 }, (_, i) => ({
+      left: Math.random() * 100,
+      delay: Math.random() * 0.8,
+      duration: 2 + Math.random() * 1.6,
+      color: COLORS[i % COLORS.length],
+    })),
+  )
+  return (
+    <div className="reward-get" role="dialog" aria-label="ごほうびゲット">
+      <div className="confetti">
+        {pieces.map((p, i) => (
+          <span
+            key={i}
+            style={{ left: `${p.left}%`, background: p.color, animationDelay: `${p.delay}s`, animationDuration: `${p.duration}s` }}
+          />
+        ))}
+      </div>
+      <div className="reward-card">
+        <div className="gift">🎁</div>
+        <p className="get-title">ごほうびゲット！</p>
+        <p className="get-name">{props.name}</p>
+        <p className="get-effort">
+          {yen(props.price)} は、これまでに解いた <strong>{props.effort.answers}問</strong>・
+          <strong>{props.effort.days}日間</strong>がんばった成果です。
+          <br />
+          思いきり楽しんでください！
+        </p>
+        <p className="small muted">満足度</p>
+        <div className="star-input" role="radiogroup" aria-label="満足度">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <button key={n} className={n <= stars ? 'on' : ''} onClick={() => setStars(n)} aria-label={`${n}`}>
+              ★
+            </button>
+          ))}
+        </div>
+        <input
+          className="get-comment"
+          placeholder="ひとこと（例：最高においしかった！）"
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+        />
+        <button className="primary-btn" onClick={() => props.onClose(stars, comment.trim())}>
+          満足！
+        </button>
+      </div>
+    </div>
   )
 }

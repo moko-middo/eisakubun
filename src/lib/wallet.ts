@@ -85,6 +85,8 @@ export interface Entry {
   label: string
   /** 使ったらマイナス、ボーナスはプラス */
   amount: number
+  /** 自分へのごほうびを受け取ったときの満足度（★1〜5）とひとこと */
+  reward?: { stars?: number; comment?: string }
 }
 
 export const PROGOS_PRICE = 10000
