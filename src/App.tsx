@@ -323,7 +323,7 @@ export default function App() {
             <select value={session.filter} onChange={(e) => start(e.target.value)} aria-label="出題範囲">
               {DRILLS.map((d) => (
                 <option key={d.name} value={d.label}>
-                  {d.label}（残り {remaining(d.label)} / {d.problems.length}）
+                  {d.label}（残り{remaining(d.label)}）
                 </option>
               ))}
               <option value={REVIEW} disabled={noteIds.size === 0 && session.filter !== REVIEW}>
