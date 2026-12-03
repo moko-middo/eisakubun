@@ -70,6 +70,9 @@ const JOIN = new Set(['and', 'but', 'so', 'or'])
 const TIME_START = new Set('every last next this yesterday today tonight tomorrow'.split(' '))
 const TIME_WORD =
   /^(?:\d+|o'clock|morning|afternoon|evening|night|noon|midnight|weekend|week|month|year|day|half|quarter|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december|christmas|easter|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)$/
+/** to のあとに来ても動詞ではない語（to the shops / to my mum など。このときの to は前置詞） */
+const NOT_VERB = /^(?:the|a|an|my|our|your|his|her|their|its|this|that|these|those|me|him|us|them|it|you|school|work|bed|church|town|london|\d+)$/
+
 /** 期間（for days / for an hour / for ages など） */
 const DURATION = /^(?:\d+|seconds?|minutes?|hours?|days?|weeks?|months?|years?|ages|decades?|while|ever)$/
 
@@ -171,6 +174,47 @@ export function otherOrders(tokens: Token[]): Token[][] {
           out.push([...head, ...order, ...tail])
         break
       }
+    }
+
+    // 「時の語句」と「to ＋ 動詞（〜するために）」が続くとき（… on Saturday to raise money for the roof）は、
+    // 2 つの順番を入れ替えても、時の語句を文の頭に出してもよい
+    const purposeAt = (i: number) => {
+      const ws = words(tokens.slice(i, i + 2))
+      return ws[0] === 'to' && ws[1] !== undefined && !NOT_VERB.test(ws[1])
+    }
+    const timeAt = (from: number, to: number) =>
+      to - from >= 1 &&
+      to - from <= 5 &&
+      MOVABLE.has(firstWord(tokens[from])) &&
+      !tokens.slice(from + 1, to).some((t) => MOVABLE.has(firstWord(t))) &&
+      isTime(tokens.slice(from, to))
+    const tryPair = (restEnd: number, first: [number, number], second: [number, number], timeFirst: boolean) => {
+      const rest = tokens.slice(lead, restEnd)
+      if (rest.length < 2 || rest.some((t) => /[,.?!;:]$/.test(t.display))) return
+      if (words(rest).some((w) => CLAUSE.has(w)) || BOUND.has(words(rest)[words(rest).length - 1])) return
+      const a = tokens.slice(...first)
+      const b = tokens.slice(...second)
+      const t = timeFirst ? a : b
+      const p = timeFirst ? b : a
+      const head = tokens.slice(0, lead)
+      const tail = tokens.slice(e)
+      for (const order of [[...rest, ...b, ...a], [...t, ...rest, ...p]]) out.push([...head, ...order, ...tail])
+    }
+    for (let pos = lead + 2; pos < e; pos++) {
+      if (!purposeAt(pos) || e - pos > 7) continue
+      // 時 → 目的（… on Saturday to raise money for the roof.）
+      if (!words(tokens.slice(pos, e)).some((w) => CLAUSE.has(w)))
+        for (let k = pos - 1; k >= Math.max(lead + 2, pos - 5); k--)
+          if (timeAt(k, pos)) {
+            tryPair(k, [k, pos], [pos, e], true)
+            break
+          }
+      // 目的 → 時（… to raise money for the roof on Saturday.）
+      for (let k = e - 1; k > pos + 1 && k >= e - 5; k--)
+        if (timeAt(k, e) && !words(tokens.slice(pos, k)).some((w) => CLAUSE.has(w))) {
+          tryPair(pos, [pos, k], [k, e], false)
+          break
+        }
     }
   })
   return out
