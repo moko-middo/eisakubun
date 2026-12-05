@@ -85,6 +85,13 @@ function isTime(phrase: Token[]) {
   )
 }
 
+/** 値段（for only three pounds / for £5 / for 10 euros など） */
+const MONEY = /^(?:£\d+|\$\d+|€\d+|pounds?|quid|pence|p|euros?|dollars?|yen|cents?)$/
+function isPrice(phrase: Token[]) {
+  const ws = words(phrase)
+  return ws[0] === 'for' && ws.slice(1).some((w) => MONEY.test(w))
+}
+
 /** はっきり場所を表す語句か（in the flat / at the market / in our garden）。in ink のような冠詞のないものは含めない */
 function isPlace(phrase: Token[]) {
   const ws = words(phrase)
@@ -140,14 +147,14 @@ export function otherOrders(tokens: Token[]): Token[][] {
     }
     // 文の最後に時・場所の語句が 2 つ続くとき（… every Sunday morning at exactly nine o'clock）は、
     // 2 つの順番を入れ替えても、どちらか（または両方）を文の頭に出してもよい
-    // ただし、どちらも「時」の語句か、「場所 ＋ 時」のときだけ
+    // ただし、どちらも「時」の語句か、「場所 ＋ 時」「場所 ＋ 値段」のときだけ
     // （in ink や on a breadstick のように動詞と結びついた語句は動かさない）
-    const kind = (from: number, to: number): 'time' | 'place' | null => {
+    const kind = (from: number, to: number): 'time' | 'price' | 'place' | null => {
       if (to - from > 5) return null
       if (!MOVABLE.has(firstWord(tokens[from])) && firstWord(tokens[from]) !== 'for') return null
       if (tokens.slice(from + 1, to).some((t) => MOVABLE.has(firstWord(t)) || firstWord(t) === 'for')) return null
       const phrase = tokens.slice(from, to)
-      return isTime(phrase) ? 'time' : isPlace(phrase) ? 'place' : null
+      return isTime(phrase) ? 'time' : isPrice(phrase) ? 'price' : isPlace(phrase) ? 'place' : null
     }
     const isPhrase = (from: number, to: number) => kind(from, to) !== null
     for (let k2 = e - 1; k2 >= Math.max(lead + 3, e - 5); k2--) {
@@ -156,7 +163,7 @@ export function otherOrders(tokens: Token[]): Token[][] {
         if (!isPhrase(k1, k2)) continue
         const rest = tokens.slice(lead, k1)
         const kinds = [kind(k1, k2), kind(k2, e)]
-        if (!kinds.includes('time')) break // 場所 ＋ 場所 は動かさない
+        if (!kinds.includes('time') && !kinds.includes('price')) break // 場所 ＋ 場所 は動かさない
         if (rest.some((t) => /[,.?!;:]$/.test(t.display))) break
         if (words(rest).some((w) => CLAUSE.has(w)) || BOUND.has(words(rest)[words(rest).length - 1])) break
         const a = tokens.slice(k1, k2)
