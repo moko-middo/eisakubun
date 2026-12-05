@@ -2,11 +2,11 @@ import type { AnswerLog, Drill, Problem } from '../types'
 
 /**
  * 苦手ノートと成績表。
- * - 苦手ノート: 1 回でも間違えた問題。そのあと続けて GRADUATE 回正解すると「卒業」
+ * - 苦手ノート: 1 回でも間違えた問題。そのあと GRADUATE 回（今は 1 回）正解すると「卒業」
  *   問題の中身（日本語・模範解答・語彙）は間違えたときにコピーしておくので、元のドリルが消えても解ける
  * - 成績表: ドリルごとの結果。ドリルの問題数だけ覚えておけば、あとは解いた記録から計算できる
  */
-export const GRADUATE = 3
+export const GRADUATE = 1
 
 /** 苦手ノートに入れた問題の中身 */
 export interface Snapshot {

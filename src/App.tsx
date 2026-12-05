@@ -236,9 +236,9 @@ export default function App() {
     // 苦手ノートの出入り
     const note = status.get(problem.id)
     let badge: string | undefined
-    if (!correct) badge = note && !note.graduated ? '📒 苦手ノート：連続正解が 0 に戻りました' : `📒 苦手ノートに入りました（${GRADUATE}回続けて正解すると卒業）`
+    if (!correct) badge = note && !note.graduated ? '📒 苦手ノートに残ります' : '📒 苦手ノートに入りました（正解すると卒業）'
     else if (note && !note.graduated)
-      badge = note.streak + 1 >= GRADUATE ? '🎓 卒業！苦手ノートから外れました' : `📒 苦手ノート：あと${GRADUATE - note.streak - 1}回続けて正解で卒業`
+      badge = note.streak + 1 >= GRADUATE ? '🎓 卒業！苦手ノートから外れました' : `📒 苦手ノート：あと${GRADUATE - note.streak - 1}回正解で卒業`
     // 答え合わせした時点で解いたことにする（結果は「次へ」を押すまで表示したまま）
     setReviewing({ problem, position, combo: nextCombo, newBest, badge })
     setSession({ ...session, index: session.index + 1 })
@@ -321,8 +321,6 @@ export default function App() {
         <Stats
           logs={logs}
           drillMeta={drillMeta}
-          status={status}
-          lookup={lookup}
           onReset={() => setLogs([])}
           goal={goal}
           onGoalChange={setGoal}
@@ -344,7 +342,7 @@ export default function App() {
             {endless ? (
               <p className="muted small review-note">選んだ問題はひと通り解きました。ここからは、苦手ノートの問題やしばらく解いていない問題が続きます。</p>
             ) : session.filter === REVIEW ? (
-              <p className="muted small review-note">苦手ノートの復習中。{GRADUATE}回続けて正解すると卒業します。</p>
+              <p className="muted small review-note">苦手ノートの復習中。正解すると卒業します。</p>
             ) : (
               noteIds.size > 0 && (
                 <button className="review-btn" onClick={() => start(REVIEW)}>
