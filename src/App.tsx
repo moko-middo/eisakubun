@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AnswerLog, Problem } from './types'
 import { ALL_PROBLEMS, DRILLS, PROBLEMS } from './data/drills'
+import { refreshGloss } from './lib/drill'
 import { GRADUATE, metaOf, notebook, type DrillMeta, type Snapshot } from './lib/notebook'
 import { useLocalStorage } from './hooks/useLocalStorage'
 import { shuffle } from './lib/problem'
@@ -95,7 +96,7 @@ export default function App() {
   const [snapshots, setSnapshots] = useLocalStorage<Snapshot[]>('sakubun.snapshots', [])
   const [drillMeta, setDrillMeta] = useLocalStorage<DrillMeta[]>('sakubun.drillMeta', [])
   const lookup = useMemo(
-    () => new Map<string, Problem>([...snapshots.map((x) => [x.id, x.problem] as const), ...FILE_PROBLEMS]),
+    () => new Map<string, Problem>([...snapshots.map((x) => [x.id, refreshGloss(x.problem)] as const), ...FILE_PROBLEMS]),
     [snapshots],
   )
   const status = useMemo(() => notebook(logs), [logs])

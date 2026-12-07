@@ -31,14 +31,60 @@ function parseVocab(line: string): Vocab | null {
   return forms.length && gloss ? { term, forms, gloss } : null
 }
 
+/** 1 つの意味を短くする。最初の「。」まで、かっこ書きの補足は外す（先頭の「（車が）」のようなかっこは残す。「（名詞）」などの品詞は外す） */
+function shortSense(sense: string) {
+  const first = sense.split('。')[0].trim()
+  const m = first.match(/^([（(][^）)]*[）)])?([^（(]*)/)
+  const lead = /^[（(](?:名詞|動詞|形容詞|副詞|形|名|動)[）)]$/.test(m?.[1] ?? '') ? '' : (m?.[1] ?? '')
+  return (lead + (m?.[2] ?? '')).trim() || first
+}
+
 /**
- * ヒント用に語彙の意味を短くする。最初の「／」「。」まで、かっこ書きの補足は外す。
- * ただし先頭のかっこ（「（車が）エンストする」の「（車が）」）は意味の一部なので残す
+ * ヒントに出す日本語。意味が「／」で 2 つ以上並んでいるときは、
+ * かっこ書きの例（cake stall など）が文中にある意味を選び、どれもなければ全部を並べる
  */
-function shortGloss(gloss: string) {
+export function glossFor(gloss: string, sentence: string) {
+  const senses = gloss.split('／').map((x) => x.trim()).filter(Boolean)
+  if (senses.length <= 1) return shortSense(gloss)
+  const text = ` ${sentence.toLowerCase().replace(/[^a-z' ]/g, ' ')} `
+  const hit = senses.find((sense) =>
+    [...sense.matchAll(/[（(]([^）)]*[A-Za-z][^）)]*)[）)]/g)].some((m) =>
+      m[1]
+        .split(/[＝=、,]/)
+        .map((ex) => ex.toLowerCase().replace(/[^a-z' ]/g, ' ').trim())
+        .some((ex) => ex.length > 2 && text.includes(` ${ex} `)),
+    ),
+  )
+  return hit ? shortSense(hit) : senses.map(shortSense).join('／')
+}
+
+/** 以前のヒントの作り方（最初の意味だけ）。苦手ノートに保存したヒントを作り直すときに使う */
+function legacyGloss(gloss: string) {
   const first = gloss.split(/[／。]/)[0]
   const m = first.match(/^([（(][^）)]*[）)])?([^（(]*)/)
   return ((m?.[1] ?? '') + (m?.[2] ?? '')).trim() || gloss
+}
+
+/** 苦手ノートに保存してある問題のヒントを、今の作り方で作り直す（解説の「語：意味」から） */
+export function refreshGloss(problem: Problem): Problem {
+  const notes = problem.note
+    .split('\n')
+    .map((line) => line.slice(line.indexOf('：') + 1))
+    .filter(Boolean)
+  const sentence = problem.tokens.map((t) => t.display).join(' ')
+  let changed = false
+  const tokens = problem.tokens.map((t) => {
+    if (!t.gloss) return t
+    const mark = t.gloss.match(/[①-⑨]$/)?.[0] ?? ''
+    const base = mark ? t.gloss.slice(0, -1) : t.gloss
+    const full = notes.find((g) => legacyGloss(g) === base)
+    if (!full) return t
+    const next = glossFor(full, sentence) + mark
+    if (next === t.gloss) return t
+    changed = true
+    return { ...t, gloss: next }
+  })
+  return changed ? { ...problem, tokens } : problem
 }
 
 const bare = (w: string) =>
@@ -98,7 +144,7 @@ function sentenceTokens(en: string, vocab: Vocab[]): { tokens: Token[]; used: Vo
       if (!runs) break
       if (!runs.some(([s, e]) => overlaps(s, e))) {
         // 日本語のヒントは、かっこ書きの補足を外した短い形にする
-        const short = shortGloss(v.gloss)
+        const short = glossFor(v.gloss, en)
         for (const [s, e] of runs) spans.push({ start: s, end: e, gloss: short })
         found = true
       }
