@@ -208,8 +208,9 @@ export default function App() {
   const allDone = !current && !reviewing && nextBatch(session, logs, noteIds, lookup).length === 0
   useEffect(() => {
     if (reviewing) return
-    // ほかの端末で正解した問題などは飛ばす
-    if (current && !eligible(current.id, answeredIds, noteIds)) {
+    // ほかの端末で正解した問題などは飛ばす。苦手ノートの復習中は、苦手ノートにない問題も飛ばす
+    // （以前の版で出題予定に入ってしまった、まだ解いていない問題を出さないため）
+    if (current && (!eligible(current.id, answeredIds, noteIds) || (session.filter === REVIEW && !noteIds.has(current.id)))) {
       setSession({ ...session, index: session.index + 1 })
       return
     }
