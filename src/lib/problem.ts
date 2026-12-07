@@ -102,6 +102,9 @@ function isPlace(phrase: Token[]) {
   return PLACE_PREP.includes(ws[0]) && /^(?:the|a|an|my|our|your|his|her|their)$/.test(ws[1] ?? '') && ws.length <= 4
 }
 
+/** 文の頭にも後ろにも置ける節を始める語 */
+const SUBORDINATE = new Set(['when', 'while', 'before', 'after', 'because', 'if', 'once', 'until', 'unless', 'although', 'though', 'whenever', 'since'])
+
 /** 「, so」「, but」のように、読点のあとで次の文を始める語 */
 const SPLIT = new Set([...JOIN, 'because', 'although', 'though', 'while', 'when', 'if', 'unless', 'until', 'before', 'after'])
 /** 直後の語句と結びついている語（almost every morning など） */
@@ -186,6 +189,18 @@ export function otherOrders(tokens: Token[]): Token[][] {
           out.push([...head, ...order, ...tail])
         break
       }
+    }
+
+    // 文の最後の「when / because / if … などで始まる節」は、長くても文の頭に出してよい
+    // （I was the guinea pig when my sister tried out … → When my sister tried out …, I was the guinea pig.）
+    for (let k = lead + 2; k < e - 1; k++) {
+      if (!SUBORDINATE.has(firstWord(tokens[k]))) continue
+      const clause = tokens.slice(k, e)
+      const rest = tokens.slice(lead, k)
+      if (clause.slice(0, -1).some((t) => /[,.?!;:]$/.test(t.display))) break // 節の途中で文が分かれている
+      if (rest.some((t) => /[,.?!;:]$/.test(t.display)) || words(rest).some((w) => CLAUSE.has(w))) break
+      out.push([...tokens.slice(0, lead), ...clause, ...rest, ...tokens.slice(e)])
+      break
     }
 
     // 「時の語句」と「to ＋ 動詞（〜するために）」が続くとき（… on Saturday to raise money for the roof）は、
