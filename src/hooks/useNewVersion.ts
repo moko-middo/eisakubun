@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 /** 新しいドリルやアプリの更新が公開されたか、確かめる間隔 */
-const CHECK_EVERY = 30 * 60 * 1000
+const CHECK_EVERY = 5 * 60 * 1000
 
 /** 今のページが読み込んでいる JS のファイル名（ビルドごとに変わる） */
 const scriptOf = (html: string) => html.match(/assets\/index-[\w-]+\.js/)?.[0]
@@ -9,7 +9,7 @@ const current = () => scriptOf(document.documentElement.outerHTML)
 
 /**
  * 開いたままのアプリに、新しい版（新しいドリル）が公開されたかどうか。
- * アプリに戻ってきたときと、30 分ごとに確かめる
+ * アプリに戻ってきたときと、5 分ごとに確かめる
  */
 export function useNewVersion() {
   const [ready, setReady] = useState(false)
