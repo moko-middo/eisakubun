@@ -80,7 +80,8 @@ function isTime(phrase: Token[]) {
   const ws = words(phrase)
   return (
     TIME_START.has(ws[0]) ||
-    (['at', 'on', 'in', 'during'].includes(ws[0]) && ws.slice(1).some((w) => TIME_WORD.test(w))) ||
+    (['at', 'on', 'in', 'during', 'after', 'before', 'by', 'until', 'till', 'since'].includes(ws[0]) &&
+      ws.slice(1).some((w) => TIME_WORD.test(w))) ||
     (ws[0] === 'for' && ws.slice(1).some((w) => DURATION.test(w)))
   )
 }
@@ -92,10 +93,13 @@ function isPrice(phrase: Token[]) {
   return ws[0] === 'for' && ws.slice(1).some((w) => MONEY.test(w))
 }
 
+/** 場所の語句を始める前置詞（from the post office も場所として扱う） */
+const PLACE_PREP = ['in', 'at', 'from']
+
 /** はっきり場所を表す語句か（in the flat / at the market / in our garden）。in ink のような冠詞のないものは含めない */
 function isPlace(phrase: Token[]) {
   const ws = words(phrase)
-  return ['in', 'at'].includes(ws[0]) && /^(?:the|a|an|my|our|your|his|her|their)$/.test(ws[1] ?? '') && ws.length <= 4
+  return PLACE_PREP.includes(ws[0]) && /^(?:the|a|an|my|our|your|his|her|their)$/.test(ws[1] ?? '') && ws.length <= 4
 }
 
 /** 「, so」「, but」のように、読点のあとで次の文を始める語 */
@@ -151,8 +155,9 @@ export function otherOrders(tokens: Token[]): Token[][] {
     // （in ink や on a breadstick のように動詞と結びついた語句は動かさない）
     const kind = (from: number, to: number): 'time' | 'price' | 'place' | null => {
       if (to - from > 5) return null
-      if (!MOVABLE.has(firstWord(tokens[from])) && firstWord(tokens[from]) !== 'for') return null
-      if (tokens.slice(from + 1, to).some((t) => MOVABLE.has(firstWord(t)) || firstWord(t) === 'for')) return null
+      const starts = (w: string) => MOVABLE.has(w) || w === 'for' || w === 'from'
+      if (!starts(firstWord(tokens[from]))) return null
+      if (tokens.slice(from + 1, to).some((t) => starts(firstWord(t)))) return null
       const phrase = tokens.slice(from, to)
       return isTime(phrase) ? 'time' : isPrice(phrase) ? 'price' : isPlace(phrase) ? 'place' : null
     }
