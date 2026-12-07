@@ -50,9 +50,14 @@ function nextBatch(session: Session, logs: AnswerLog[], noteIds: Set<string>, lo
   for (const l of logs) lastSeen.set(l.problemId, Date.parse(l.at))
   const recent = new Set(session.ids.slice(-BATCH))
   // 出してよいのは、まだ解いていない問題と苦手ノートの問題だけ（正解した問題・卒業した問題は二度と出さない）
-  const all = [...new Map([...PROBLEMS, ...[...noteIds].map((id) => lookup.get(id)!)].map((p) => [p.id, p])).values()].filter(
-    (p) => !lastSeen.has(p.id) || noteIds.has(p.id),
-  )
+  // 苦手ノートの復習中は、苦手ノートの問題だけ（知らない問題を混ぜて苦手ノートを増やさない）
+  const notes = [...noteIds].map((id) => lookup.get(id)!)
+  const all =
+    session.filter === REVIEW
+      ? notes
+      : [...new Map([...PROBLEMS, ...notes].map((p) => [p.id, p])).values()].filter(
+          (p) => !lastSeen.has(p.id) || noteIds.has(p.id),
+        )
   let pool = all.filter((p) => !recent.has(p.id))
   // 残りが少し前に出した苦手ノートの問題だけのときは、それをもう一度出す（卒業するまで）
   if (pool.length === 0) pool = all
@@ -191,9 +196,12 @@ export default function App() {
   const queue = session.ids.map((id) => lookup.get(id)!)
   const current = queue[session.index]
   const endless = session.endlessFrom !== undefined && session.index >= session.endlessFrom
-  const position = endless
-    ? `おすすめ ${session.index - session.endlessFrom! + 1}問目`
-    : `${session.index + 1} / ${session.endlessFrom ?? queue.length}`
+  const position =
+    session.filter === REVIEW
+      ? `残り ${noteIds.size}問`
+      : endless
+        ? `おすすめ ${session.index - session.endlessFrom! + 1}問目`
+        : `${session.index + 1} / ${session.endlessFrom ?? queue.length}`
   const shown = reviewing ?? (current && { problem: current, position, combo: 0, newBest: false })
 
   // 選んだ範囲を解き終えたら、おすすめの問題を足して続ける（もう出せる問題がなければ「全部正解」）
@@ -350,7 +358,7 @@ export default function App() {
                 {REVIEW}（{noteIds.size}）
               </option>
             </select>
-            {endless ? (
+            {endless && session.filter !== REVIEW ? (
               <p className="muted small review-note">選んだ問題はひと通り解きました。ここからは、苦手ノートの問題やしばらく解いていない問題が続きます。</p>
             ) : session.filter === REVIEW ? (
               <p className="muted small review-note">苦手ノートの復習中。正解すると卒業します。</p>
@@ -380,7 +388,9 @@ export default function App() {
               <p>
                 {PROBLEMS.length === 0
                   ? 'まだドリルがありません。content/drills/ に MD ファイルが入ると、ここに問題が出ます。'
-                  : allDone
+                  : allDone && session.filter === REVIEW
+                    ? '🎉 苦手ノートを全部卒業しました！'
+                    : allDone
                     ? '🎉 今あるドリルは全部正解しました！新しいドリルが届くのを待ちましょう。'
                     : '読み込み中…'}
               </p>
