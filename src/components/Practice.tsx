@@ -14,6 +14,8 @@ interface Props {
   newBest: boolean
   /** 苦手ノートの出入りのお知らせ */
   badge?: string
+  /** 連続正解のボーナス（「🔥 5連続ボーナス +30円」など） */
+  bonuses?: string[]
 }
 
 
@@ -26,7 +28,7 @@ function speak(text: string) {
   speechSynthesis.speak(u)
 }
 
-export function Practice({ problem, position, onAnswered, onNext, combo, newBest, badge }: Props) {
+export function Practice({ problem, position, onAnswered, onNext, combo, newBest, badge, bonuses }: Props) {
   const { tokens, cards } = useMemo(() => prepare(problem), [problem])
   const [placed, setPlaced] = useState<number[]>([])
   const [typed, setTyped] = useState<Record<number, string>>({})
@@ -191,6 +193,13 @@ export function Practice({ problem, position, onAnswered, onNext, combo, newBest
               </span>
             )}
           </div>
+          {bonuses && bonuses.length > 0 && (
+            <p className="combo-bonus">
+              {bonuses.map((b) => (
+                <span key={b}>💰 {b}</span>
+              ))}
+            </p>
+          )}
           {badge && <p className="note-badge">{badge}</p>}
           <div className="model">
             <span className="muted small">模範解答</span>

@@ -1213,3 +1213,20 @@ button:disabled {
   flex: none;
   white-space: nowrap;
 }
+
+.combo-bonus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.combo-bonus span {
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: #fff1dc;
+  color: #8a5a12;
+  font-weight: 700;
+  font-size: 0.9rem;
+  animation: pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+}

@@ -14,7 +14,7 @@ import { useSyncConfig } from './components/SyncSettings'
 import { useNewVersion } from './hooks/useNewVersion'
 import { scheduleSync, syncNow } from './lib/sync'
 import { Rewards, type Progos } from './components/Rewards'
-import { earnings, LEVELS, progosBonus, PROGOS_PRICE, yen, type Entry, type Level, type Reward } from './lib/wallet'
+import { combos, earnings, LEVELS, progosBonus, PROGOS_PRICE, yen, type Entry, type Level, type Reward } from './lib/wallet'
 
 type Tab = 'practice' | 'rewards' | 'stats'
 
@@ -140,6 +140,7 @@ export default function App() {
     combo: number
     newBest: boolean
     badge?: string
+    bonuses?: string[]
   } | null>(null)
   const [goal, setGoal] = useLocalStorage('sakubun.goal', 10)
   // ごほうび貯金: 使ったお金・ボーナスの記録、登録したごほうび、PROGOS の結果
@@ -168,7 +169,12 @@ export default function App() {
   useEffect(() => {
     if (syncedData !== firstData.current) scheduleSync()
   }, [syncedData])
-  const [combo, setCombo] = useState(0)
+  const comboInfo = useMemo(() => combos(logs), [logs])
+  // 自己ベストも記録から（ほかの端末で出した記録も含める）
+  useEffect(() => {
+    const best = Math.max(0, ...comboInfo.map((c) => c.combo))
+    if (best > bestCombo) setBestCombo(best)
+  }, [comboInfo, bestCombo, setBestCombo])
   const [celebrate, setCelebrate] = useState(false)
   const celebrateTimer = useRef<number>(undefined)
   // 同じ問題が続けて出たときも Practice を作り直すための番号
@@ -220,11 +226,15 @@ export default function App() {
   }, [])
 
   const answered = (problem: Problem, position: string, correct: boolean) => {
-    setLogs((prev) => [...prev, { problemId: problem.id, correct, at: new Date().toISOString() }])
-    const nextCombo = correct ? combo + 1 : 0
-    const newBest = nextCombo > bestCombo && nextCombo >= 3
-    setCombo(nextCombo)
-    if (newBest) setBestCombo(nextCombo)
+    const log = { problemId: problem.id, correct, at: new Date().toISOString() }
+    setLogs((prev) => [...prev, log])
+    // 連続正解は解いた記録から数える（開き直しても続きから。ボーナスもここから）
+    const info = combos([...logs, log])
+    const nextCombo = info[info.length - 1].combo
+    const bestBefore = Math.max(bestCombo, ...comboInfo.map((c) => c.combo))
+    const newBest = nextCombo > bestBefore && nextCombo >= 3
+    if (nextCombo > bestCombo) setBestCombo(nextCombo)
+    const bonuses = info[info.length - 1].bonuses.map((b) => `${b.label} +${b.amount}円`)
     if (correct) correctFeedback(nextCombo, sound)
     else wrongFeedback(sound)
     // 今日の目標をちょうど達成したら花火
@@ -241,7 +251,7 @@ export default function App() {
     else if (note && !note.graduated)
       badge = note.streak + 1 >= GRADUATE ? '🎓 卒業！苦手ノートから外れました' : `📒 苦手ノート：あと${GRADUATE - note.streak - 1}回正解で卒業`
     // 答え合わせした時点で解いたことにする（結果は「次へ」を押すまで表示したまま）
-    setReviewing({ problem, position, combo: nextCombo, newBest, badge })
+    setReviewing({ problem, position, combo: nextCombo, newBest, badge, bonuses })
     setSession({ ...session, index: session.index + 1 })
   }
 
@@ -363,6 +373,7 @@ export default function App() {
               combo={reviewing ? shown.combo : 0}
               newBest={reviewing ? shown.newBest : false}
               badge={reviewing ? shown.badge : undefined}
+              bonuses={reviewing ? shown.bonuses : undefined}
             />
           ) : (
             <div className="done">

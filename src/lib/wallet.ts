@@ -15,7 +15,12 @@ export const EARN = {
   extra: 50,
   /** 30 日連続ごと */
   month: 1000,
+  /** 連続正解が 5 の倍数になるたび */
+  combo: 30,
+  /** 連続正解の自己ベストを更新したとき（5 連続以上、1 回の連続につき 1 回） */
+  comboBest: 50,
 }
+const COMBO_STEP = 5
 const ACCURACY_LINE = 0.8
 const MONTH = 30
 
@@ -39,7 +44,43 @@ function prevDate(date: string) {
 }
 
 /** 日ごとにかせいだお金（古い日から） */
+export interface ComboInfo {
+  /** その答えのあとの連続正解の数 */
+  combo: number
+  /** その答えでもらった連続正解のボーナス */
+  bonuses: Line[]
+}
+
+/** 解いた順に、連続正解の数とボーナスを計算する（記録の並びと同じ順で返す） */
+export function combos(logs: AnswerLog[]): ComboInfo[] {
+  const order = logs.map((l, i) => ({ l, i })).sort((a, b) => a.l.at.localeCompare(b.l.at) || a.i - b.i)
+  const out: ComboInfo[] = new Array(logs.length)
+  let combo = 0
+  let best = 0
+  let target = COMBO_STEP // この連続で自己ベスト更新になる数
+  for (const { l, i } of order) {
+    const bonuses: Line[] = []
+    if (l.correct) {
+      combo++
+      if (combo % COMBO_STEP === 0) bonuses.push({ label: `🔥 ${combo}連続ボーナス`, amount: EARN.combo })
+      if (combo === target) bonuses.push({ label: `🏆 自己ベスト更新（${combo}連続）`, amount: EARN.comboBest })
+      best = Math.max(best, combo)
+    } else {
+      combo = 0
+      target = Math.max(best + 1, COMBO_STEP)
+    }
+    out[i] = { combo, bonuses }
+  }
+  return out
+}
+
 export function earnings(logs: AnswerLog[], goal: number): DayEarning[] {
+  const comboByDay = new Map<string, Line[]>()
+  combos(logs).forEach((c, i) => {
+    if (!c.bonuses.length) return
+    const day = localDate(new Date(logs[i].at))
+    comboByDay.set(day, [...(comboByDay.get(day) ?? []), ...c.bonuses])
+  })
   const byDay = new Map<string, { count: number; correct: number }>()
   for (const l of logs) {
     const day = localDate(new Date(l.at))
@@ -66,6 +107,11 @@ export function earnings(logs: AnswerLog[], goal: number): DayEarning[] {
       if (extra > 0) lines.push({ label: `たくさんやった（+${extra * 10}問）`, amount: extra * EARN.extra })
       if (streak % MONTH === 0) lines.push({ label: `🎉 ${streak}日連続達成`, amount: EARN.month })
     }
+    // 連続正解のボーナスは、5 連続ごとのものはまとめて 1 行に
+    const comboLines = comboByDay.get(date) ?? []
+    const steps = comboLines.filter((x) => x.amount === EARN.combo && x.label.includes('連続ボーナス'))
+    if (steps.length) lines.push({ label: `連続正解ボーナス（${steps.length}回）`, amount: steps.length * EARN.combo })
+    lines.push(...comboLines.filter((x) => !steps.includes(x)))
     days.push({ date, count, correct, lines, total: lines.reduce((s, x) => s + x.amount, 0) })
   }
   return days
