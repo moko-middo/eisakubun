@@ -155,3 +155,30 @@ export function progosBonus(result: Level, last: Level, best: Level): { amount: 
 }
 
 export const yen = (n: number) => `${n.toLocaleString('ja-JP')}円`
+
+// ── かせいだ記録（お財布アプリ moko-middo/wallet が eisakubun-data から読む） ──
+
+/**
+ * ほかのアプリ（speaking など）と共通の形。
+ * id は日付から決まる（day:2026-12-07）。amount は detail の合計（円）
+ */
+export interface Earning {
+  id: string
+  at: string
+  label: string
+  amount: number
+  detail: Line[]
+}
+
+/** 解いた記録から、日ごとのかせいだ記録を作る */
+export function earningLedger(logs: AnswerLog[], goal: number): Earning[] {
+  return earnings(logs, goal)
+    .filter((d) => d.total > 0)
+    .map((d) => ({
+      id: `day:${d.date}`,
+      at: new Date(`${d.date}T23:59:59`).toISOString(),
+      label: `✏️ ${d.count}問解いた`,
+      amount: d.total,
+      detail: d.lines,
+    }))
+}

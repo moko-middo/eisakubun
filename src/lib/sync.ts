@@ -1,4 +1,6 @@
 import { STORAGE_SYNCED } from '../hooks/useLocalStorage'
+import type { AnswerLog } from '../types'
+import { earningLedger } from './wallet'
 
 /**
  * GitHub の非公開リポジトリ（moko-middo/eisakubun-data）の sync.json に記録を保存し、複数の端末で同じ記録を使う。
@@ -8,6 +10,7 @@ import { STORAGE_SYNCED } from '../hooks/useLocalStorage'
  *   - 記録・お金の出入り・ごほうび（一覧）: 両方で増えたものは両方残し、どちらかで消したものは消す
  *   - 設定など（1 つの値）: この端末で変えていればこの端末の値、変えていなければ GitHub の値
  *   - 連続正解の自己ベスト: 大きいほう
+ *   - かせいだ記録（sakubun.earnings）: 合わせたあとの解いた記録から作り直す。お財布アプリ（moko-middo/wallet）が読む
  */
 
 export const SYNC_REPO = { owner: 'moko-middo', repo: 'eisakubun-data', path: 'sync.json' }
@@ -24,7 +27,9 @@ const LISTS: Record<string, (x: Record<string, unknown>) => string> = {
 }
 const VALUES = ['sakubun.goal', 'sakubun.progos']
 const MAXES = ['sakubun.bestCombo']
-const KEYS = [...Object.keys(LISTS), ...VALUES, ...MAXES]
+/** 記録から作るもの（手で書きかえない） */
+const EARNINGS = 'sakubun.earnings'
+const KEYS = [...Object.keys(LISTS), ...VALUES, ...MAXES, EARNINGS]
 
 type Data = Record<string, unknown>
 
@@ -83,6 +88,7 @@ export function merge(local: Data, remote: Data, base: Data): Data {
     out[key] = changedHere || remote[key] === undefined ? local[key] : remote[key]
   }
   for (const key of MAXES) out[key] = Math.max(Number(local[key] ?? 0), Number(remote[key] ?? 0))
+  out[EARNINGS] = earningLedger(out['sakubun.drill.logs'] as AnswerLog[], Number(out['sakubun.goal'] ?? 10))
   for (const key of KEYS) if (out[key] === undefined) delete out[key]
   return out
 }
