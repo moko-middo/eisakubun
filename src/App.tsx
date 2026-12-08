@@ -13,8 +13,8 @@ import { Stats } from './components/Stats'
 import { useSyncConfig } from './components/SyncSettings'
 import { useNewVersion } from './hooks/useNewVersion'
 import { scheduleSync, syncNow } from './lib/sync'
-import { Rewards, type Progos } from './components/Rewards'
-import { combos, earnings, LEVELS, progosBonus, PROGOS_PRICE, yen, type Entry, type Level, type Reward } from './lib/wallet'
+import { Earnings } from './components/Earnings'
+import { combos, earnings, yen } from './lib/wallet'
 
 type Tab = 'practice' | 'rewards' | 'stats'
 
@@ -148,10 +148,8 @@ export default function App() {
     bonuses?: string[]
   } | null>(null)
   const [goal, setGoal] = useLocalStorage('sakubun.goal', 10)
-  // ごほうび貯金: 使ったお金・ボーナスの記録、登録したごほうび、PROGOS の結果
-  const [entries, setEntries] = useLocalStorage<Entry[]>('sakubun.wallet', [])
-  const [rewards, setRewards] = useLocalStorage<Reward[]>('sakubun.rewards', [])
-  const [progos, setProgos] = useLocalStorage<Progos>('sakubun.progos', { last: 'B1', best: 'B1', pending: false })
+  // お財布（残高・ごほうび・PROGOS）はお財布アプリ（moko-middo/wallet）へ引っ越した。
+  // 以前の記録（sakubun.wallet・sakubun.rewards・sakubun.progos）は、同期のファイルにそのまま残してある
   const [sound, setSound] = useLocalStorage('sakubun.sound', true)
   const [bestCombo, setBestCombo] = useLocalStorage('sakubun.bestCombo', 0)
   const sync = useSyncConfig()
@@ -169,7 +167,7 @@ export default function App() {
       window.removeEventListener('online', onOnline)
     }
   }, [])
-  const syncedData = JSON.stringify([logs.length, entries, rewards, progos, goal, bestCombo, snapshots.length, drillMeta.length])
+  const syncedData = JSON.stringify([logs.length, goal, bestCombo, snapshots.length, drillMeta.length])
   const firstData = useRef(syncedData)
   useEffect(() => {
     if (syncedData !== firstData.current) scheduleSync()
@@ -223,11 +221,8 @@ export default function App() {
 
   const today = daily(logs, goal)
   const days = earnings(logs, goal)
-  const balance = days.reduce((s, d) => s + d.total, 0) + entries.reduce((s, e) => s + e.amount, 0)
+  const earned = days.reduce((s, d) => s + d.total, 0)
   const todayEarned = days.find((d) => d.date === localDate(new Date()))?.total ?? 0
-
-  const addEntry = (label: string, amount: number) =>
-    setEntries((prev) => [...prev, { id: crypto.randomUUID(), at: new Date().toISOString(), label, amount }])
 
   const next = useCallback(() => {
     setReviewing(null)
@@ -276,8 +271,8 @@ export default function App() {
         <h1>
           英作文<span>ドリル</span>
         </h1>
-        <button className="balance-chip" onClick={() => switchTab('rewards')} aria-label="ごほうび貯金">
-          💰 {yen(balance)}
+        <button className="balance-chip" onClick={() => switchTab('rewards')} aria-label="かせいだお金">
+          💰 {yen(earned)}
         </button>
         </div>
         <DailyBar daily={today} sound={sound} onToggleSound={() => setSound(!sound)} />
@@ -298,7 +293,7 @@ export default function App() {
           練習
         </button>
         <button className={tab === 'rewards' ? 'active' : ''} onClick={() => switchTab('rewards')}>
-          ごほうび
+          かせいだ
         </button>
         <button className={tab === 'stats' ? 'active' : ''} onClick={() => switchTab('stats')}>
           記録
@@ -306,37 +301,7 @@ export default function App() {
       </nav>
 
       {tab === 'rewards' ? (
-        <Rewards
-          balance={balance}
-          days={days}
-          entries={entries}
-          rewards={rewards}
-          progos={progos}
-          onTakeProgos={() => {
-            addEntry('PROGOS を受けた', -PROGOS_PRICE)
-            setProgos({ ...progos, pending: true })
-          }}
-          onProgosResult={(level: Level) => {
-            const bonus = progosBonus(level, progos.last, progos.best)
-            addEntry(bonus.label, bonus.amount)
-            const best = LEVELS.indexOf(level) > LEVELS.indexOf(progos.best) ? level : progos.best
-            setProgos({ last: level, best, pending: false })
-          }}
-          onBuy={(r) => {
-            const id = crypto.randomUUID()
-            setEntries((prev) => [...prev, { id, at: new Date().toISOString(), label: r.name, amount: -r.price, reward: {} }])
-            // 受け取ったごほうびは「ほしいもの」から「手に入れたごほうび」へ
-            setRewards((prev) => prev.filter((x) => x.id !== r.id))
-            goalFeedback(sound)
-            return id
-          }}
-          onRate={(id, stars, comment) =>
-            setEntries((prev) => prev.map((e) => (e.id === id ? { ...e, reward: { stars, comment } } : e)))
-          }
-          effort={{ answers: logs.length, days: new Set(logs.map((l) => localDate(new Date(l.at)))).size }}
-          onAddReward={(name, price) => setRewards((prev) => [...prev, { id: crypto.randomUUID(), name, price }])}
-          onDeleteReward={(id) => setRewards((prev) => prev.filter((r) => r.id !== id))}
-        />
+        <Earnings days={days} />
       ) : tab === 'stats' ? (
         <Stats
           logs={logs}
