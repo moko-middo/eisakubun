@@ -210,17 +210,22 @@ export default function App() {
         : `${session.index + 1} / ${session.endlessFrom ?? queue.length}`
   const shown = reviewing ?? (current && { problem: current, position, combo: 0, newBest: false })
 
-  // 選んだ範囲を解き終えたら、おすすめの問題を足して続ける（もう出せる問題がなければ「全部正解」）
-  const allDone = !current && !reviewing && nextBatch(session, logs, noteIds, lookup).length === 0
+  // ドリルは、選んだドリルを解き終えたらおしまい（ほかの日のドリルには勝手に進まない）。
+  // 苦手ノートは、卒業するまで問題を足して続ける
+  const allDone =
+    !current && !reviewing && (session.filter !== REVIEW || nextBatch(session, logs, noteIds, lookup).length === 0)
+  const others = DRILLS.filter((d) => d.label !== session.filter && remaining(d.label) > 0)
   useEffect(() => {
     if (reviewing) return
     // ほかの端末で正解した問題などは飛ばす。苦手ノートの復習中は、苦手ノートにない問題も飛ばす
     // （以前の版で出題予定に入ってしまった、まだ解いていない問題を出さないため）
-    if (current && !eligible(session.filter, current.id, answeredIds, noteIds)) {
+    // 以前の版で出題予定に入った、ほかの日のドリルの問題も飛ばす
+    const otherDrill = session.filter !== REVIEW && current?.tag !== session.filter
+    if (current && (!eligible(session.filter, current.id, answeredIds, noteIds) || otherDrill)) {
       setSession({ ...session, index: session.index + 1 })
       return
     }
-    if (!current && PROBLEMS.length > 0) {
+    if (!current && PROBLEMS.length > 0 && session.filter === REVIEW) {
       const batch = nextBatch(session, logs, noteIds, lookup)
       if (batch.length)
         setSession({ ...session, ids: [...session.ids, ...batch], endlessFrom: session.endlessFrom ?? session.ids.length })
@@ -361,9 +366,7 @@ export default function App() {
                 {REVIEW}（{noteIds.size}）
               </option>
             </select>
-            {endless && session.filter !== REVIEW ? (
-              <p className="muted small review-note">選んだ問題はひと通り解きました。ここからは、ほかのドリルのまだ解いていない問題が続きます。</p>
-            ) : session.filter === REVIEW ? (
+            {session.filter === REVIEW ? (
               <p className="muted small review-note">苦手ノートの復習中。正解すると卒業します。</p>
             ) : null}
           </div>
@@ -389,11 +392,22 @@ export default function App() {
                   : allDone && session.filter === REVIEW
                     ? '🎉 苦手ノートを全部卒業しました！'
                     : allDone
-                    ? noteIds.size > 0
-                      ? `🎉 今あるドリルは全部解きました！間違えた${noteIds.size}問は苦手ノートで復習しましょう。`
-                      : '🎉 今あるドリルは全部解きました！新しいドリルが届くのを待ちましょう。'
+                    ? others.length > 0
+                      ? `🎉 ${session.filter}を全部解きました！`
+                      : noteIds.size > 0
+                        ? `🎉 今あるドリルは全部解きました！間違えた${noteIds.size}問は苦手ノートで復習しましょう。`
+                        : '🎉 今あるドリルは全部解きました！新しいドリルが届くのを待ちましょう。'
                     : '読み込み中…'}
               </p>
+              {allDone && session.filter !== REVIEW && others.length > 0 && (
+                <div className="next-drills">
+                  {others.map((d) => (
+                    <button key={d.name} className="sub-btn" onClick={() => start(d.label)}>
+                      次は {d.label}（残り{remaining(d.label)}）
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </>
