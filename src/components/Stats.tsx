@@ -17,20 +17,6 @@ const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0)
 export function Stats({ logs, drillMeta, onReset, goal, onGoalChange, bestCombo }: Props) {
   const correct = logs.filter((l) => l.correct).length
   const reports = drillReports(drillMeta, logs)
-  // 全問やったドリルの中で、1回目の正答率がそれまでの最高を超えたドリル（古い順に見る）
-  const records = new Set<string>()
-  let top = -1
-  for (const r of [...reports].reverse()) {
-    if (r.tried < r.total) continue
-    const first = pct(r.firstCorrect, r.tried)
-    if (top >= 0 && first > top) records.add(r.name)
-    top = Math.max(top, first)
-  }
-  const praise = (r: (typeof reports)[number], first: number) => [
-    ...(first >= 70 ? ['🌟 ほぼ完璧'] : first >= 50 ? ['⭐ すごい'] : []),
-    ...(r.tried >= r.total && r.finalCorrect >= r.total ? ['🏅 完走'] : []),
-    ...(records.has(r.name) ? ['🏆 ベスト'] : []),
-  ]
 
   return (
     <section>
@@ -73,13 +59,12 @@ export function Stats({ logs, drillMeta, onReset, goal, onGoalChange, bestCombo 
                 <th>ドリル</th>
                 <th>1回目の正答率</th>
                 <th>最終正解</th>
-                <th>ほめ</th>
               </tr>
             </thead>
             <tbody>
               {reports.map((r) => {
                 const first = pct(r.firstCorrect, r.tried)
-                const badges = praise(r, first)
+                const done = r.tried >= r.total && r.finalCorrect >= r.total
                 const final = pct(r.finalCorrect, r.tried)
                 return (
                   <tr key={r.name}>
@@ -89,16 +74,11 @@ export function Stats({ logs, drillMeta, onReset, goal, onGoalChange, bestCombo 
                         全{r.total}問{r.tried < r.total && `・${r.tried}問解いた`}
                       </span>
                     </td>
-                    <td>
+                    <td className={first >= 70 ? 'good great' : first >= 50 ? 'good' : ''}>
                       {first}%<span className="sub">{r.firstCorrect}問</span>
                     </td>
-                    <td>
+                    <td className={done ? 'good' : ''}>
                       {r.finalCorrect}問<span className="sub">{final}%</span>
-                    </td>
-                    <td className="praise">
-                      {badges.map((b) => (
-                        <span key={b}>{b}</span>
-                      ))}
                     </td>
                   </tr>
                 )
@@ -107,7 +87,7 @@ export function Stats({ logs, drillMeta, onReset, goal, onGoalChange, bestCombo 
           </table>
         </div>
       )}
-      <p className="muted small">ドリルが一覧から消えても、成績はここに残ります。「最終正解」は何回目かで正解できた問題（割合は解いた問題に対して）。1回目の正答率が50%以上で⭐すごい、70%以上で🌟ほぼ完璧、全問やって全部正解までたどり着いたら🏅完走、全問やったドリルの中で1回目の正答率がそれまでで一番高かったら🏆ベスト。</p>
+      <p className="muted small">ドリルが一覧から消えても、成績はここに残ります。「最終正解」は何回目かで正解できた問題（割合は解いた問題に対して）。1回目の正答率は50%以上で緑、70%以上で濃い緑。全問やって全部正解までたどり着いたら、最終正解が緑になります。</p>
 
       <SyncSettings />
 
