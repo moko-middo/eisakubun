@@ -244,8 +244,27 @@ export function otherOrders(tokens: Token[]): Token[][] {
         }
     }
   })
+
+  // 「If you don't descale it regularly, the kettle will …」の it と the kettle は入れ替えてもよい
+  // （If you don't descale the kettle regularly, it will …）。
+  // 文頭の when / if … の節の中の it と、読点の直後（主節の主語）の the ＋ 名詞 のときだけ
+  for (const order of [tokens, ...out]) {
+    if (!SUBORDINATE.has(firstWord(order[0]))) continue
+    const comma = order.findIndex((t) => /,$/.test(t.display))
+    if (comma < 1 || comma + 1 >= order.length) continue
+    const it = order.slice(0, comma + 1).findIndex((t) => !t.gloss && normalize(t.display) === 'it')
+    const noun = order[comma + 1]
+    const ws = normalize(noun.display).split(' ')
+    if (it < 1 || noun.gloss || ws.length < 2 || !DETERMINER.test(ws[0])) continue
+    const swapped = [...order]
+    swapped[it] = noun
+    swapped[comma + 1] = order[it]
+    out.push(swapped)
+  }
   return out
 }
+
+const DETERMINER = /^(?:the|this|that|these|those|my|our|your|his|her|their)$/
 
 const sameOrder = (tokens: Token[], got: string[]) =>
   got.join(' ') === tokens.map((t) => t.accepts[0]).join(' ') ||
