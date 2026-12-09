@@ -332,16 +332,10 @@ export default function App() {
               </option>
             </select>
             {endless && session.filter !== REVIEW ? (
-              <p className="muted small review-note">選んだ問題はひと通り解きました。ここからは、苦手ノートの問題やしばらく解いていない問題が続きます。</p>
+              <p className="muted small review-note">選んだ問題はひと通り解きました。ここからは、ほかのドリルのまだ解いていない問題が続きます。</p>
             ) : session.filter === REVIEW ? (
               <p className="muted small review-note">苦手ノートの復習中。正解すると卒業します。</p>
-            ) : (
-              noteIds.size > 0 && (
-                <button className="review-btn" onClick={() => start(REVIEW)}>
-                  📒 苦手ノートを復習する（{noteIds.size}問）
-                </button>
-              )
-            )}
+            ) : null}
           </div>
 
           {shown ? (
