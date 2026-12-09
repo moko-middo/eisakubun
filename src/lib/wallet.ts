@@ -21,6 +21,8 @@ export const EARN = {
   combo: 30,
   /** 連続正解の自己ベストを更新したとき（5 連続以上、1 回の連続につき 1 回） */
   comboBest: 50,
+  /** 苦手ノートを全部卒業した（0 問になった）とき。何度でも */
+  noteClear: 100,
 }
 const COMBO_STEP = 5
 const ACCURACY_LINE = 0.8
@@ -53,15 +55,21 @@ export interface ComboInfo {
   bonuses: Line[]
 }
 
-/** 解いた順に、連続正解の数とボーナスを計算する（記録の並びと同じ順で返す） */
+export const NOTE_CLEAR = '🎓 苦手ノート全卒業'
+
+/** 解いた順に、連続正解の数とボーナス（苦手ノート全卒業のボーナスも）を計算する（記録の並びと同じ順で返す） */
 export function combos(logs: AnswerLog[]): ComboInfo[] {
   const order = logs.map((l, i) => ({ l, i })).sort((a, b) => a.l.at.localeCompare(b.l.at) || a.i - b.i)
   const out: ComboInfo[] = new Array(logs.length)
   let combo = 0
   let best = 0
   let target = COMBO_STEP // この連続で自己ベスト更新になる数
+  const notes = new Set<string>() // まだ卒業していない苦手ノートの問題
   for (const { l, i } of order) {
     const bonuses: Line[] = []
+    if (!l.correct) notes.add(l.problemId)
+    else if (notes.delete(l.problemId) && notes.size === 0)
+      bonuses.push({ label: NOTE_CLEAR, amount: EARN.noteClear })
     if (l.correct) {
       combo++
       if (combo >= 2) bonuses.push({ label: `🔥 ${combo}連続`, amount: EARN.comboEach })
@@ -116,7 +124,10 @@ export function earnings(logs: AnswerLog[], goal: number): DayEarning[] {
     const steps = comboLines.filter((x) => x.label.includes('連続ボーナス'))
     if (each.length) lines.push({ label: `連続正解（${each.length}回）`, amount: each.length * EARN.comboEach })
     if (steps.length) lines.push({ label: `連続正解ボーナス（${steps.length}回）`, amount: steps.length * EARN.combo })
-    lines.push(...comboLines.filter((x) => !each.includes(x) && !steps.includes(x)))
+    const clears = comboLines.filter((x) => x.label === NOTE_CLEAR)
+    lines.push(...comboLines.filter((x) => !each.includes(x) && !steps.includes(x) && !clears.includes(x)))
+    if (clears.length)
+      lines.push({ label: clears.length > 1 ? `${NOTE_CLEAR}（${clears.length}回）` : NOTE_CLEAR, amount: clears.length * EARN.noteClear })
     days.push({ date, count, correct, lines, total: lines.reduce((s, x) => s + x.amount, 0) })
   }
   return days

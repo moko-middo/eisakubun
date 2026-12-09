@@ -14,7 +14,7 @@ import { useSyncConfig } from './components/SyncSettings'
 import { useNewVersion } from './hooks/useNewVersion'
 import { scheduleSync, syncNow } from './lib/sync'
 import { Earnings } from './components/Earnings'
-import { combos, earnings, yen } from './lib/wallet'
+import { combos, EARN, earnings, NOTE_CLEAR, yen } from './lib/wallet'
 
 type Tab = 'practice' | 'rewards' | 'stats'
 
@@ -178,7 +178,7 @@ export default function App() {
     const best = Math.max(0, ...comboInfo.map((c) => c.combo))
     if (best > bestCombo) setBestCombo(best)
   }, [comboInfo, bestCombo, setBestCombo])
-  const [celebrate, setCelebrate] = useState(false)
+  const [celebrate, setCelebrate] = useState<null | 'goal' | 'clear'>(null)
   const celebrateTimer = useRef<number>(undefined)
   // 同じ問題が続けて出たときも Practice を作り直すための番号
   const [round, setRound] = useState(0)
@@ -241,12 +241,13 @@ export default function App() {
     const bonuses = info[info.length - 1].bonuses.map((b) => `${b.label} +${b.amount}円`)
     if (correct) correctFeedback(nextCombo, sound)
     else wrongFeedback(sound)
-    // 今日の目標をちょうど達成したら花火
-    if (today.today + 1 === goal) {
+    // 今日の目標をちょうど達成したとき・苦手ノートを全部卒業したときは花火
+    const cleared = info[info.length - 1].bonuses.some((b) => b.label === NOTE_CLEAR)
+    if (today.today + 1 === goal || cleared) {
       setTimeout(() => goalFeedback(sound), 350)
-      setCelebrate(true)
+      setCelebrate(cleared ? 'clear' : 'goal')
       window.clearTimeout(celebrateTimer.current)
-      celebrateTimer.current = window.setTimeout(() => setCelebrate(false), 3500)
+      celebrateTimer.current = window.setTimeout(() => setCelebrate(null), 3500)
     }
     // 苦手ノートの出入り
     const note = status.get(problem.id)
@@ -277,7 +278,18 @@ export default function App() {
         </div>
         <DailyBar daily={today} sound={sound} onToggleSound={() => setSound(!sound)} />
       </header>
-      {celebrate && <Confetti streak={today.streak} earned={todayEarned} />}
+      {celebrate === 'goal' && (
+        <Confetti
+          title="🎉 今日の目標達成！"
+          lines={[{ text: `🔥 ${today.streak}日連続` }, { text: `💰 今日 +${yen(todayEarned)}`, earned: true }]}
+        />
+      )}
+      {celebrate === 'clear' && (
+        <Confetti
+          title="🎓 苦手ノートを全部卒業！"
+          lines={[{ text: `💰 ボーナス +${yen(EARN.noteClear)}`, earned: true }]}
+        />
+      )}
       {updateReady && (
         <button className="update-banner" onClick={() => location.reload()}>
           ✨ 新しいドリルが届きました。タップして更新
