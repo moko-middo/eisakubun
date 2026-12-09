@@ -50,15 +50,10 @@ function nextBatch(session: Session, logs: AnswerLog[], noteIds: Set<string>, lo
   const lastSeen = new Map<string, number>()
   for (const l of logs) lastSeen.set(l.problemId, Date.parse(l.at))
   const recent = new Set(session.ids.slice(-BATCH))
-  // 出してよいのは、まだ解いていない問題と苦手ノートの問題だけ（正解した問題・卒業した問題は二度と出さない）
+  // ドリルでは、まだ解いていない問題だけ（間違えた問題は苦手ノートに移るので、ドリルには出さない）
   // 苦手ノートの復習中は、苦手ノートの問題だけ（知らない問題を混ぜて苦手ノートを増やさない）
-  const notes = [...noteIds].map((id) => lookup.get(id)!)
   const all =
-    session.filter === REVIEW
-      ? notes
-      : [...new Map([...PROBLEMS, ...notes].map((p) => [p.id, p])).values()].filter(
-          (p) => !lastSeen.has(p.id) || noteIds.has(p.id),
-        )
+    session.filter === REVIEW ? [...noteIds].map((id) => lookup.get(id)!) : PROBLEMS.filter((p) => !lastSeen.has(p.id))
   let pool = all.filter((p) => !recent.has(p.id))
   // 残りが少し前に出した苦手ノートの問題だけのときは、それをもう一度出す（卒業するまで）
   if (pool.length === 0) pool = all
@@ -69,13 +64,17 @@ function nextBatch(session: Session, logs: AnswerLog[], noteIds: Set<string>, lo
   return shuffle(ordered.slice(0, BATCH)).map((p) => p.id)
 }
 
-/** まだ解いていない問題か、苦手ノートに入っている問題か（そうでなければもう出さない） */
-const eligible = (id: string, answered: Set<string>, noteIds: Set<string>) => !answered.has(id) || noteIds.has(id)
+/**
+ * 出してよい問題か。ドリルでは、まだ解いていない問題だけ（1 回解いたら、正解でも不正解でもドリルからは消える。
+ * 間違えた問題は苦手ノートへ）。苦手ノートの復習中は、苦手ノートに入っている問題だけ
+ */
+const eligible = (filter: string, id: string, answered: Set<string>, noteIds: Set<string>) =>
+  filter === REVIEW ? noteIds.has(id) : !answered.has(id)
 
 const problemsFor = (f: string, noteIds: Set<string>, lookup: Map<string, Problem>, answered: Set<string> = new Set()) =>
   f === REVIEW
     ? [...noteIds].map((id) => lookup.get(id)!)
-    : PROBLEMS.filter((p) => (f === ALL || p.tag === f) && eligible(p.id, answered, noteIds))
+    : PROBLEMS.filter((p) => (f === ALL || p.tag === f) && eligible(f, p.id, answered, noteIds))
 
 const newSession = (f: string, noteIds: Set<string>, lookup: Map<string, Problem>, answered?: Set<string>): Session => ({
   filter: f,
@@ -184,7 +183,7 @@ export default function App() {
   // 同じ問題が続けて出たときも Practice を作り直すための番号
   const [round, setRound] = useState(0)
 
-  const remaining = (tag: string) => PROBLEMS.filter((p) => p.tag === tag && eligible(p.id, answeredIds, noteIds)).length
+  const remaining = (tag: string) => PROBLEMS.filter((p) => p.tag === tag && eligible(tag, p.id, answeredIds, noteIds)).length
 
   const start = (f: string) => {
     setSession(newSession(f, noteIds, lookup, answeredIds))
@@ -209,7 +208,7 @@ export default function App() {
     if (reviewing) return
     // ほかの端末で正解した問題などは飛ばす。苦手ノートの復習中は、苦手ノートにない問題も飛ばす
     // （以前の版で出題予定に入ってしまった、まだ解いていない問題を出さないため）
-    if (current && (!eligible(current.id, answeredIds, noteIds) || (session.filter === REVIEW && !noteIds.has(current.id)))) {
+    if (current && !eligible(session.filter, current.id, answeredIds, noteIds)) {
       setSession({ ...session, index: session.index + 1 })
       return
     }
@@ -365,7 +364,9 @@ export default function App() {
                   : allDone && session.filter === REVIEW
                     ? '🎉 苦手ノートを全部卒業しました！'
                     : allDone
-                    ? '🎉 今あるドリルは全部正解しました！新しいドリルが届くのを待ちましょう。'
+                    ? noteIds.size > 0
+                      ? `🎉 今あるドリルは全部解きました！間違えた${noteIds.size}問は苦手ノートで復習しましょう。`
+                      : '🎉 今あるドリルは全部解きました！新しいドリルが届くのを待ちましょう。'
                     : '読み込み中…'}
               </p>
             </div>
