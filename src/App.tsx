@@ -5,6 +5,7 @@ import { refreshGloss } from './lib/drill'
 import { GRADUATE, metaOf, notebook, type DrillMeta, type Snapshot } from './lib/notebook'
 import { useLocalStorage } from './hooks/useLocalStorage'
 import { shuffle } from './lib/problem'
+import { applyOverrides, logId, type Override } from './lib/overrides'
 import { correctFeedback, daily, goalFeedback, localDate, wrongFeedback } from './lib/habit'
 import { DailyBar } from './components/DailyBar'
 import { Confetti } from './components/Confetti'
@@ -96,7 +97,10 @@ function restore(saved: Session, lookup: Map<string, Problem>): Session {
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('practice')
-  const [logs, setLogs] = useLocalStorage<AnswerLog[]>('sakubun.drill.logs', [])
+  const [rawLogs, setLogs] = useLocalStorage<AnswerLog[]>('sakubun.drill.logs', [])
+  // 「これも正解」にした答えは正解として扱う
+  const [overrides, setOverrides] = useLocalStorage<Override[]>('sakubun.overrides', [])
+  const logs = useMemo(() => applyOverrides(rawLogs, overrides), [rawLogs, overrides])
   // 苦手ノートの問題のコピーと、成績表のためのドリルの情報
   const [snapshots, setSnapshots] = useLocalStorage<Snapshot[]>('sakubun.snapshots', [])
   const [drillMeta, setDrillMeta] = useLocalStorage<DrillMeta[]>('sakubun.drillMeta', [])
@@ -146,6 +150,10 @@ export default function App() {
     newBest: boolean
     badge?: string
     bonuses?: string[]
+    /** 答え合わせの記録（「これも正解」で使う） */
+    log?: AnswerLog
+    /** 答える前から苦手ノートに入っていたか */
+    inNote?: boolean
   } | null>(null)
   const [goal, setGoal] = useLocalStorage('sakubun.goal', 10)
   // お財布（残高・ごほうび・PROGOS）はお財布アプリ（moko-middo/wallet）へ引っ越した。
@@ -167,7 +175,7 @@ export default function App() {
       window.removeEventListener('online', onOnline)
     }
   }, [])
-  const syncedData = JSON.stringify([logs.length, goal, bestCombo, snapshots.length, drillMeta.length])
+  const syncedData = JSON.stringify([rawLogs.length, overrides.length, goal, bestCombo, snapshots.length, drillMeta.length])
   const firstData = useRef(syncedData)
   useEffect(() => {
     if (syncedData !== firstData.current) scheduleSync()
@@ -256,8 +264,27 @@ export default function App() {
     else if (note && !note.graduated)
       badge = note.streak + 1 >= GRADUATE ? '🎓 卒業！苦手ノートから外れました' : `📒 苦手ノート：あと${GRADUATE - note.streak - 1}回正解で卒業`
     // 答え合わせした時点で解いたことにする（結果は「次へ」を押すまで表示したまま）
-    setReviewing({ problem, position, combo: nextCombo, newBest, badge, bonuses })
+    setReviewing({ problem, position, combo: nextCombo, newBest, badge, bonuses, log, inNote: !!note && !note.graduated })
     setSession({ ...session, index: session.index + 1 })
+  }
+
+  // 「これも正解」: 不正解だった答えを正解にする（お金・連続正解・苦手ノートも正解として計算し直す）
+  const overrideAnswer = () => {
+    if (!reviewing?.log) return
+    const log = reviewing.log
+    const id = logId(log)
+    setOverrides((prev) => (prev.some((o) => o.id === id) ? prev : [...prev, { id, at: new Date().toISOString() }]))
+    const fixed = applyOverrides([...rawLogs.filter((l) => logId(l) !== id), log], [...overrides, { id, at: '' }])
+    const info = combos(fixed)
+    const combo = info[info.length - 1].combo
+    correctFeedback(combo, sound)
+    setReviewing({
+      ...reviewing,
+      combo,
+      newBest: false,
+      bonuses: info[info.length - 1].bonuses.map((b) => `${b.label} +${b.amount}円`),
+      badge: reviewing.inNote ? '🎓 卒業！苦手ノートから外れました' : undefined,
+    })
   }
 
   const switchTab = (t: Tab) => {
@@ -317,7 +344,10 @@ export default function App() {
       ) : tab === 'stats' ? (
         <Stats logs={logs} drillMeta={drillMeta} bestCombo={bestCombo} />
       ) : tab === 'settings' ? (
-        <Settings hasLogs={logs.length > 0} onReset={() => setLogs([])} goal={goal} onGoalChange={setGoal} />
+        <Settings hasLogs={logs.length > 0} onReset={() => {
+            setLogs([])
+            setOverrides([])
+          }} goal={goal} onGoalChange={setGoal} />
       ) : (
         <>
           <div className="filter">
@@ -345,6 +375,7 @@ export default function App() {
               position={shown.position}
               onAnswered={(correct) => answered(shown.problem, shown.position, correct)}
               onNext={next}
+              onOverride={reviewing ? overrideAnswer : undefined}
               combo={reviewing ? shown.combo : 0}
               newBest={reviewing ? shown.newBest : false}
               badge={reviewing ? shown.badge : undefined}

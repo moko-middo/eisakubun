@@ -8,6 +8,8 @@ interface Props {
   position: string
   onAnswered: (correct: boolean) => void
   onNext: () => void
+  /** 「これも正解」ボタン（不正解のときに出す） */
+  onOverride?: () => void
   /** 答え合わせ後の連続正解数 */
   combo: number
   /** 連続正解の自己ベストを更新したか */
@@ -28,7 +30,7 @@ function speak(text: string) {
   speechSynthesis.speak(u)
 }
 
-export function Practice({ problem, position, onAnswered, onNext, combo, newBest, badge, bonuses }: Props) {
+export function Practice({ problem, position, onAnswered, onNext, onOverride, combo, newBest, badge, bonuses }: Props) {
   const { tokens, cards } = useMemo(() => prepare(problem), [problem])
   const [placed, setPlaced] = useState<number[]>([])
   const [typed, setTyped] = useState<Record<number, string>>({})
@@ -187,6 +189,17 @@ export function Practice({ problem, position, onAnswered, onNext, combo, newBest
           <div className="verdict-row">
             <p className={`verdict ${result.correct ? 'ok' : 'ng'}`}>{result.correct ? '○ 正解' : '× 不正解'}</p>
             {result.correct && <span className="earn">💰 +{EARN.correct}円</span>}
+            {!result.correct && onOverride && (
+              <button
+                className="override-btn"
+                onClick={() => {
+                  setResult({ correct: true, positions: result.positions.map(() => true) })
+                  onOverride()
+                }}
+              >
+                ⭕ これも正解
+              </button>
+            )}
             {combo >= 2 && (
               <span key={combo} className="combo">
                 🔥 {combo}連続正解{newBest && <em>自己ベスト！</em>}

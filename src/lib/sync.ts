@@ -1,5 +1,6 @@
 import { STORAGE_SYNCED } from '../hooks/useLocalStorage'
 import type { AnswerLog } from '../types'
+import { applyOverrides, type Override } from './overrides'
 import { earningLedger } from './wallet'
 
 /**
@@ -24,6 +25,7 @@ const LISTS: Record<string, (x: Record<string, unknown>) => string> = {
   'sakubun.rewards': (x) => String(x.id),
   'sakubun.snapshots': (x) => String(x.id),
   'sakubun.drillMeta': (x) => String(x.name),
+  'sakubun.overrides': (x) => String(x.id),
 }
 const VALUES = ['sakubun.goal', 'sakubun.progos']
 const MAXES = ['sakubun.bestCombo']
@@ -88,7 +90,8 @@ export function merge(local: Data, remote: Data, base: Data): Data {
     out[key] = changedHere || remote[key] === undefined ? local[key] : remote[key]
   }
   for (const key of MAXES) out[key] = Math.max(Number(local[key] ?? 0), Number(remote[key] ?? 0))
-  out[EARNINGS] = earningLedger(out['sakubun.drill.logs'] as AnswerLog[], Number(out['sakubun.goal'] ?? 10))
+  const logs = applyOverrides(out['sakubun.drill.logs'] as AnswerLog[], out['sakubun.overrides'] as Override[])
+  out[EARNINGS] = earningLedger(logs, Number(out['sakubun.goal'] ?? 10))
   for (const key of KEYS) if (out[key] === undefined) delete out[key]
   return out
 }
