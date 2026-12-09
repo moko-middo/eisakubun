@@ -57,28 +57,18 @@ export function Stats({ logs, drillMeta, onReset, goal, onGoalChange, bestCombo 
             <thead>
               <tr>
                 <th>ドリル</th>
-                <th>1回目の正答率</th>
-                <th>最終正解</th>
+                <th>解いた問題</th>
               </tr>
             </thead>
             <tbody>
               {reports.map((r) => {
-                const first = pct(r.firstCorrect, r.tried)
-                const done = r.tried >= r.total && r.finalCorrect >= r.total
-                const final = pct(r.finalCorrect, r.tried)
+                const done = r.finalCorrect >= r.total
                 return (
                   <tr key={r.name}>
-                    <td>
-                      {r.label.replace(' のドリル', '')}
-                      <span className="sub">
-                        全{r.total}問{r.tried < r.total && `・${r.tried}問解いた`}
-                      </span>
-                    </td>
-                    <td className={first >= 70 ? 'good great' : first >= 50 ? 'good' : ''}>
-                      {first}%<span className="sub">{r.firstCorrect}問</span>
-                    </td>
+                    <td>{r.label.replace(' のドリル', '')}</td>
                     <td className={done ? 'good' : ''}>
-                      {r.finalCorrect}問<span className="sub">{final}%</span>
+                      {done && '✓ '}
+                      {r.finalCorrect} / {r.total}問
                     </td>
                   </tr>
                 )
@@ -87,7 +77,7 @@ export function Stats({ logs, drillMeta, onReset, goal, onGoalChange, bestCombo 
           </table>
         </div>
       )}
-      <p className="muted small">ドリルが一覧から消えても、成績はここに残ります。「最終正解」は何回目かで正解できた問題（割合は解いた問題に対して）。1回目の正答率は50%以上で緑、70%以上で濃い緑。全問やって全部正解までたどり着いたら、最終正解が緑になります。</p>
+      <p className="muted small">ドリルが一覧から消えても、成績はここに残ります。「解いた問題」は正解までたどり着いた問題の数で、全部解いたドリルは緑になります。</p>
 
       <SyncSettings />
 

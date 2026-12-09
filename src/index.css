@@ -1235,9 +1235,3 @@ button:disabled {
   color: var(--ok);
   font-weight: 700;
 }
-.report td.great {
-  background: color-mix(in srgb, var(--ok) 14%, transparent);
-}
-.report td.good .sub {
-  color: var(--ok);
-}
