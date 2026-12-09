@@ -254,6 +254,29 @@ export function otherOrders(tokens: Token[]): Token[][] {
           break
         }
     }
+
+    // 文の最後に「前置詞で始まる語句」が 2〜3 個続くとき（is closed for refurbishment until the end of February）は、
+    // その順番をどう並べ替えてもよい。of はその前の語句の一部（the end of February）、to は動詞と結びつきやすいので区切りにしない
+    const tail: number[] = [] // 語句の始まりの位置（後ろから）
+    for (let k = e - 1; k >= lead + 2 && tail.length < 3; k--) {
+      if (!PP_START.has(firstWord(tokens[k]))) continue
+      const end = tail.length ? tail[tail.length - 1] : e
+      if (end - k > 6 || !looseFree(tokens.slice(k, end))) break
+      if (tokens.slice(k, end - 1).some((t) => /[,.?!;:]$/.test(t.display))) break
+      if (words(tokens.slice(k, end)).slice(1).some((w) => CLAUSE.has(w))) break
+      // in the weeks before Remembrance Day は「〜の前の数週間」で 1 つのまとまり
+      if (/^(?:before|after|since|until)$/.test(firstWord(tokens[k])) && /^(?:minutes|hours|days|weeks|months|years|run-up)$/.test(words(tokens.slice(0, k)).pop() ?? '')) break
+      tail.push(k)
+    }
+    if (tail.length >= 2) {
+      const starts = [...tail].reverse()
+      const rest = tokens.slice(lead, starts[0])
+      if (rest.length >= 2 && !rest.some((t) => /[,.?!;:]$/.test(t.display)) && !BOUND.has(words(rest)[words(rest).length - 1])) {
+        const phrases = starts.map((st, i) => tokens.slice(st, starts[i + 1] ?? e))
+        for (const perm of permutations(phrases).slice(1))
+          out.push([...tokens.slice(0, lead), ...rest, ...perm.flat(), ...tokens.slice(e)])
+      }
+    }
   })
 
   // 「If you don't descale it regularly, the kettle will …」の it と the kettle は入れ替えてもよい
@@ -273,6 +296,39 @@ export function otherOrders(tokens: Token[]): Token[][] {
     out.push(swapped)
   }
   return out
+}
+
+/** 文末で並べ替えてよい語句の始まりの前置詞 */
+const PP_START = new Set('at in on for until till by from during since after before with without within through across near'.split(' '))
+
+const AFTER_PARTICLE = new Set('again up down out off in on over back away too then and'.split(' '))
+/** before the new season started のように、節を作る動詞（-ed のほか） */
+const CLAUSE_VERB = new Set('is was are were has had have got came went began left arrived starts finishes opens comes goes gets'.split(' '))
+const SUBJECT = new Set(['i', 'he', 'she', 'we', 'they'])
+const ING_NOUN = new Set(
+  'during evening morning building ceiling wedding pudding king ring thing nothing something anything everything spring string wing meeting ceiling clothing'.split(' '),
+)
+/**
+ * 並べ替えてよい「前置詞 ＋ 名詞」の語句か。次のものは動詞や前の語と結びついているので動かさない
+ * - booked it in / fell asleep with the telly on again（副詞の in / on）
+ * - with fans watching the rugby / an old spade he has had（語句の中に動詞がある）
+ * - covered in ink（冠詞のない in ink など。for supper・for decades のような for と、時の語句・地名は動かしてよい）
+ */
+function looseFree(phrase: Token[]) {
+  const ws = words(phrase)
+  if (ws.length < 2 || AFTER_PARTICLE.has(ws[1])) return false
+  if (ws.some((w) => w === 'to' || SUBJECT.has(w) || (/ing$/.test(w) && !ING_NOUN.has(w)))) return false
+  const second = (phrase.flatMap((t) => t.display.split(' '))[1] ?? '').replace(/[.,;:?!]+$/, '')
+  const marked = /^(?:the|a|an|my|our|your|his|her|their|its|this|that|these|those|some|every|each|\d+)$/i.test(second) || /^[A-Z]/.test(second)
+  // until / before / after / since は節（until you finish）も始めるので、後ろが名詞のはっきりした形のときだけ
+  if (CLAUSE.has(ws[0]) || ws[0] === 'since')
+    return (marked || isTime(phrase)) && !ws.slice(1).some((w) => /ed$/.test(w) || CLAUSE_VERB.has(w))
+  return marked || ws[0] === 'for' || isTime(phrase)
+}
+
+function permutations<T>(xs: T[]): T[][] {
+  if (xs.length <= 1) return [xs]
+  return xs.flatMap((x, i) => permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((rest) => [x, ...rest]))
 }
 
 const DETERMINER = /^(?:the|this|that|these|those|my|our|your|his|her|their)$/
