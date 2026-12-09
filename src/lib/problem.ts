@@ -95,11 +95,13 @@ function isPrice(phrase: Token[]) {
 
 /** 場所の語句を始める前置詞（from the post office も場所として扱う） */
 const PLACE_PREP = ['in', 'at', 'from']
+/** for me / for her など（〜のために） */
+const isForSomeone = (phrase: Token[]) => /^for (?:me|you|him|her|us|them)$/.test(words(phrase).join(' '))
 
 /** はっきり場所を表す語句か（in the flat / at the market / in our garden）。in ink のような冠詞のないものは含めない */
 function isPlace(phrase: Token[]) {
   const ws = words(phrase)
-  return PLACE_PREP.includes(ws[0]) && /^(?:the|a|an|my|our|your|his|her|their)$/.test(ws[1] ?? '') && ws.length <= 4
+  return PLACE_PREP.includes(ws[0]) && /^(?:the|a|an|my|our|your|his|her|their)$/.test(ws[1] ?? '') && ws.length <= 5
 }
 
 /** 文の頭にも後ろにも置ける節を始める語 */
@@ -156,12 +158,13 @@ export function otherOrders(tokens: Token[]): Token[][] {
     // 2 つの順番を入れ替えても、どちらか（または両方）を文の頭に出してもよい
     // ただし、どちらも「時」の語句か、「場所 ＋ 時」「場所 ＋ 値段」のときだけ
     // （in ink や on a breadstick のように動詞と結びついた語句は動かさない）
-    const kind = (from: number, to: number): 'time' | 'price' | 'place' | null => {
+    const kind = (from: number, to: number): 'time' | 'price' | 'place' | 'for' | null => {
       if (to - from > 5) return null
       const starts = (w: string) => MOVABLE.has(w) || w === 'for' || w === 'from'
       if (!starts(firstWord(tokens[from]))) return null
       if (tokens.slice(from + 1, to).some((t) => starts(firstWord(t)))) return null
       const phrase = tokens.slice(from, to)
+      if (isForSomeone(phrase)) return 'for'
       return isTime(phrase) ? 'time' : isPrice(phrase) ? 'price' : isPlace(phrase) ? 'place' : null
     }
     const isPhrase = (from: number, to: number) => kind(from, to) !== null
@@ -171,6 +174,14 @@ export function otherOrders(tokens: Token[]): Token[][] {
         if (!isPhrase(k1, k2)) continue
         const rest = tokens.slice(lead, k1)
         const kinds = [kind(k1, k2), kind(k2, e)]
+        // 「for me」と場所（… for me at the local building society）は、2 つの順番を入れ替えるだけ
+        if (kinds.includes('for')) {
+          if (!kinds.includes('place')) break
+          const rest = tokens.slice(lead, k1)
+          if (rest.some((t) => /[,.?!;:]$/.test(t.display))) break
+          out.push([...tokens.slice(0, lead), ...rest, ...tokens.slice(k2, e), ...tokens.slice(k1, k2), ...tokens.slice(e)])
+          break
+        }
         if (!kinds.includes('time') && !kinds.includes('price')) break // 場所 ＋ 場所 は動かさない
         if (rest.some((t) => /[,.?!;:]$/.test(t.display))) break
         if (words(rest).some((w) => CLAUSE.has(w)) || BOUND.has(words(rest)[words(rest).length - 1])) break
