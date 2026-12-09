@@ -1235,3 +1235,9 @@ button:disabled {
   color: var(--ok);
   font-weight: 700;
 }
+
+.back-link {
+  color: var(--primary);
+  font-size: 0.9rem;
+  padding: 0 0 10px;
+}

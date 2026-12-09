@@ -14,9 +14,10 @@ import { useSyncConfig } from './components/SyncSettings'
 import { useNewVersion } from './hooks/useNewVersion'
 import { scheduleSync, syncNow } from './lib/sync'
 import { Earnings } from './components/Earnings'
+import { Settings } from './components/Settings'
 import { combos, EARN, earnings, NOTE_CLEAR, yen } from './lib/wallet'
 
-type Tab = 'practice' | 'rewards' | 'stats'
+type Tab = 'practice' | 'rewards' | 'stats' | 'settings' // rewards は💰ボタンから開くページ
 
 const ALL = 'すべて'
 const REVIEW = '苦手ノート'
@@ -296,33 +297,28 @@ export default function App() {
         </button>
       )}
       {sync?.error && (
-        <button className="sync-warning" onClick={() => switchTab('stats')}>
-          ⚠️ GitHub と同期できていません（記録タブで確認）
+        <button className="sync-warning" onClick={() => switchTab('settings')}>
+          ⚠️ GitHub と同期できていません（設定タブで確認）
         </button>
       )}
       <nav className="tabs">
         <button className={tab === 'practice' ? 'active' : ''} onClick={() => switchTab('practice')}>
           練習
         </button>
-        <button className={tab === 'rewards' ? 'active' : ''} onClick={() => switchTab('rewards')}>
-          かせいだ
-        </button>
         <button className={tab === 'stats' ? 'active' : ''} onClick={() => switchTab('stats')}>
-          記録
+          履歴
+        </button>
+        <button className={tab === 'settings' ? 'active' : ''} onClick={() => switchTab('settings')}>
+          設定
         </button>
       </nav>
 
       {tab === 'rewards' ? (
-        <Earnings days={days} />
+        <Earnings days={days} onBack={() => switchTab('practice')} />
       ) : tab === 'stats' ? (
-        <Stats
-          logs={logs}
-          drillMeta={drillMeta}
-          onReset={() => setLogs([])}
-          goal={goal}
-          onGoalChange={setGoal}
-          bestCombo={bestCombo}
-        />
+        <Stats logs={logs} drillMeta={drillMeta} bestCombo={bestCombo} />
+      ) : tab === 'settings' ? (
+        <Settings hasLogs={logs.length > 0} onReset={() => setLogs([])} goal={goal} onGoalChange={setGoal} />
       ) : (
         <>
           <div className="filter">

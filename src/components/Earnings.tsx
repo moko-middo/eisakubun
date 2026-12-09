@@ -15,13 +15,14 @@ const HISTORY = 10
  * このアプリでかせいだお金（残高ではなく、これまでにかせいだ合計と履歴）。
  * 使い道（残高・PROGOS・自分へのごほうび）は、お財布アプリ（moko-middo/wallet）で決める
  */
-export function Earnings({ days }: { days: DayEarning[] }) {
+export function Earnings({ days, onBack }: { days: DayEarning[]; onBack: () => void }) {
   const [showAll, setShowAll] = useState(false)
   const earned = days.reduce((s, d) => s + d.total, 0)
   const history = days.filter((d) => d.total > 0).reverse()
 
   return (
     <section className="rewards">
+      <button className="back-link" onClick={onBack}>← もどる</button>
       <div className="balance-card">
         <span className="muted small">英作文ドリルでこれまでにかせいだ</span>
         <strong>💰 {yen(earned)}</strong>
