@@ -10,7 +10,6 @@ import { correctFeedback, daily, goalFeedback, localDate, wrongFeedback } from '
 import { DailyBar } from './components/DailyBar'
 import { Confetti } from './components/Confetti'
 import { Practice } from './components/Practice'
-import { Listening } from './components/Listening'
 import { Stats } from './components/Stats'
 import { useSyncConfig } from './components/SyncSettings'
 import { useNewVersion } from './hooks/useNewVersion'
@@ -19,7 +18,7 @@ import { Earnings } from './components/Earnings'
 import { Settings } from './components/Settings'
 import { combos, EARN, earnings, NOTE_CLEAR, yen } from './lib/wallet'
 
-type Tab = 'practice' | 'listening' | 'rewards' | 'stats' | 'settings' // rewards は💰ボタンから開くページ
+type Tab = 'practice' | 'rewards' | 'stats' | 'settings' // rewards は💰ボタンから開くページ
 
 const ALL = 'すべて'
 const REVIEW = '苦手ノート'
@@ -337,9 +336,6 @@ export default function App() {
         <button className={tab === 'practice' ? 'active' : ''} onClick={() => switchTab('practice')}>
           練習
         </button>
-        <button className={tab === 'listening' ? 'active' : ''} onClick={() => switchTab('listening')}>
-          聞き取り
-        </button>
         <button className={tab === 'stats' ? 'active' : ''} onClick={() => switchTab('stats')}>
           履歴
         </button>
@@ -350,8 +346,6 @@ export default function App() {
 
       {tab === 'rewards' ? (
         <Earnings days={days} onBack={() => switchTab('practice')} />
-      ) : tab === 'listening' ? (
-        <Listening />
       ) : tab === 'stats' ? (
         <Stats logs={logs} drillMeta={drillMeta} bestCombo={bestCombo} />
       ) : tab === 'settings' ? (
