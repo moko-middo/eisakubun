@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { DRILLS } from '../data/drills'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import { latest, newId, sentenceOf, wordsOf, type ListenLog, type ListenResult, type WordMemo } from '../lib/listening'
-import { britishVoices, speak, stopSpeaking } from '../lib/speech'
+import { speak, stopSpeaking } from '../lib/speech'
 import { scheduleSync } from '../lib/sync'
 
 const WEAK = '👂 聞き取り苦手'
@@ -32,8 +32,6 @@ export function Listening() {
   const [phase, setPhase] = useState<'listen' | 'reveal' | 'unknown' | 'sound'>('listen')
   const [picked, setPicked] = useState<Set<number>>(new Set())
   const [count, setCount] = useState(0) // 何文目か（同じ文がもう一度出たときも読み上げ直すため）
-  // 1 文ごとにイギリス英語の声をランダムに選ぶ（前の文と同じ声にはしない）
-  const [voice, setVoice] = useState(0)
 
   const last = useMemo(() => latest(logs), [logs])
   const weak = [...last.values()].filter((l) => l.result !== 'ok')
@@ -52,7 +50,7 @@ export function Listening() {
 
   const play = (item = current) => {
     if (!item) return
-    speak(item.text, { rate, voice })
+    speak(item.text, { rate })
   }
 
   // 新しい文になったら、すぐに読み上げる
@@ -60,10 +58,7 @@ export function Listening() {
     setPhase('listen')
     setPicked(new Set())
     if (current) {
-      const n = britishVoices().length
-      const next = n > 1 ? (voice + 1 + Math.floor(Math.random() * (n - 1))) % n : 0
-      setVoice(next)
-      const t = window.setTimeout(() => speak(current.text, { rate, voice: next }), 300)
+      const t = window.setTimeout(() => speak(current.text, { rate }), 300)
       return () => window.clearTimeout(t)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -159,7 +154,6 @@ export function Listening() {
               ))}
             </div>
           </div>
-          <VoiceName index={voice} />
 
           {current.prev && phase === 'listen' && (
             <p className="muted small">
@@ -311,15 +305,3 @@ function WordMemos({ memos, setMemos }: { memos: WordMemo[]; setMemos: (f: (prev
   )
 }
 
-/** いま読んでいる声（端末で使えるイギリス英語の声の数も） */
-function VoiceName({ index }: { index: number }) {
-  const voices = britishVoices()
-  if (voices.length === 0) return null
-  const v = voices[index % voices.length]
-  return (
-    <p className="muted small voice-name">
-      🗣 {v.name}
-      {voices.length > 1 ? `（${voices.length}種類からランダム）` : '（この端末で使えるイギリス英語の声は1種類だけです）'}
-    </p>
-  )
-}
