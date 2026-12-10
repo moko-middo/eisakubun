@@ -3,13 +3,13 @@ import type { Problem } from '../types'
 /**
  * 聞き取り。ドリルの英文を 1 文ずつ聞いて、どこまで届いたか・何で引っかかったかを自分で記録する
  * - level（どこまで届いたか）: sound 音 → gist 大意 → detail 詳細 → image 映像（＝完璧）
- * - reasons（何で引っかかったか、いくつでも）: unknown 知らない単語 / sound 音が取れない / thing モノのイメージがない / culture 文化のイメージがない
+ * - reasons（何で引っかかったか、いくつでも）: unknown 知らない単語 / phrase 言い回し（組み合わせがピンと来ない） / sound 音が取れない / thing モノのイメージがない / culture 文化のイメージがない
  * - replays: 文字を見る前に「もう一度聞く」を押した回数
  * 映像まで届いて、聞き返しが 0 回なら卒業。そうでない文は「聞き取り苦手」に入る。
  * 文の中身も記録に残すので、ドリルのファイルが消えても復習できる
  */
 export type Level = 'sound' | 'gist' | 'detail' | 'image'
-export type Reason = 'unknown' | 'sound' | 'thing' | 'culture'
+export type Reason = 'unknown' | 'phrase' | 'sound' | 'thing' | 'culture'
 /** 以前の版の判定（読み込みのためだけに残す） */
 type OldResult = 'ok' | 'guess' | 'slow' | 'unknown' | 'sound'
 
@@ -21,6 +21,8 @@ export interface ListenLog {
   replays?: number
   /** 知らなかった単語 */
   words?: string[]
+  /** ピンと来なかった言い回し（cough … clear up） */
+  phrase?: string
   /** 以前の版の判定 */
   result?: OldResult
   text: string
@@ -36,6 +38,7 @@ export const LEVELS: { id: Level; label: string; hint: string }[] = [
 ]
 export const REASONS: { id: Reason; label: string }[] = [
   { id: 'unknown', label: '📕 知らない単語' },
+  { id: 'phrase', label: '🧩 言い回し' },
   { id: 'sound', label: '👂 音が取れない' },
   { id: 'thing', label: '🧺 モノのイメージがない' },
   { id: 'culture', label: '🇬🇧 文化のイメージがない' },
@@ -54,6 +57,7 @@ export function describe(l: ListenLog) {
   if (l.replays) parts.push(`聞き返し${l.replays}回`)
   for (const r of l.reasons ?? []) parts.push(REASONS.find((x) => x.id === r)!.label)
   if (l.words?.length) parts.push(`（${l.words.join(' / ')}）`)
+  if (l.phrase) parts.push(`（${l.phrase}）`)
   return parts.join('・')
 }
 
@@ -64,6 +68,8 @@ export interface WordMemo {
   at: string
   /** listening: 聞き取りで知らなかった単語 / memo: 自分で足した単語 */
   source: 'listening' | 'memo'
+  /** phrase: 単語は知っているのに組み合わせがピンと来なかった言い回し */
+  kind?: 'phrase'
   /** 出会った文やメモ */
   context?: string
   ja?: string

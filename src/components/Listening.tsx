@@ -43,7 +43,9 @@ export function Listening() {
   const [phase, setPhase] = useState<'listen' | 'reveal' | 'why'>('listen')
   const [level, setLevel] = useState<Level | null>(null)
   const [reasons, setReasons] = useState<Set<Reason>>(new Set())
-  const [picked, setPicked] = useState<Set<number>>(new Set())
+  // 英文の語をタップして選ぶ（📕 知らない単語と 🧩 言い回しで別々に）。いまどちらを選んでいるか
+  const [picks, setPicks] = useState<Record<Pick, Set<number>>>({ unknown: new Set(), phrase: new Set() })
+  const [pickMode, setPickMode] = useState<Pick | null>(null)
   const [replays, setReplays] = useState(0) // 文字を見る前に聞き返した回数
   const [count, setCount] = useState(0) // 何文目か（同じ文がもう一度出たときも読み上げ直すため）
 
@@ -73,7 +75,8 @@ export function Listening() {
     setPhase('listen')
     setLevel(null)
     setReasons(new Set())
-    setPicked(new Set())
+    setPicks({ unknown: new Set(), phrase: new Set() })
+    setPickMode(null)
     setReplays(0)
     if (current) {
       const t = window.setTimeout(() => speak(current.text, { rate }), 300)
@@ -97,11 +100,18 @@ export function Listening() {
     // 隣り合った語は 1 つの表現にまとめる（sort + it + out → sort it out）
     const chosen: string[] = []
     let prev = -2
-    for (const i of why.includes('unknown') ? [...picked].sort((a, b) => a - b) : []) {
+    for (const i of why.includes('unknown') ? [...picks.unknown].sort((a, b) => a - b) : []) {
       if (i === prev + 1) chosen[chosen.length - 1] += ` ${words[i]}`
       else chosen.push(words[i])
       prev = i
     }
+    // 言い回しは選んだ語を 1 つにつなぐ（離れているところは …）
+    const phrase = why.includes('phrase')
+      ? [...picks.phrase]
+          .sort((a, b) => a - b)
+          .map((i, k, a) => (k > 0 && a[k - 1] !== i - 1 ? `… ${words[i]}` : words[i]))
+          .join(' ')
+      : ''
     const log: ListenLog = {
       problemId: current.id,
       at: new Date().toISOString(),
@@ -109,17 +119,20 @@ export function Listening() {
       ...(why.length ? { reasons: why } : {}),
       ...(replays ? { replays } : {}),
       ...(chosen.length ? { words: chosen } : {}),
+      ...(phrase ? { phrase } : {}),
       text: current.text,
       ja: current.ja,
       tag: current.tag,
     }
     setLogs((prev) => [...prev, log])
-    if (chosen.length) {
+    if (chosen.length || phrase) {
       setMemos((prev) => {
         const have = new Set(prev.map((m) => m.word.toLowerCase()))
-        const add = chosen
+        const add: WordMemo[] = chosen
           .filter((w, i) => !have.has(w.toLowerCase()) && chosen.findIndex((x) => x.toLowerCase() === w.toLowerCase()) === i)
           .map((w) => ({ id: newId(), word: w, at: log.at, source: 'listening' as const, context: current.text, ja: current.ja }))
+        if (phrase && !have.has(phrase.toLowerCase()))
+          add.push({ id: newId(), word: phrase, at: log.at, source: 'listening', kind: 'phrase', context: current.text, ja: current.ja })
         return [...prev, ...add]
       })
     }
@@ -129,21 +142,31 @@ export function Listening() {
     setCount((c) => c + 1)
   }
 
-  const toggleReason = (r: Reason) =>
-    setReasons((s) => {
-      const n = new Set(s)
-      if (n.has(r)) n.delete(r)
-      else n.add(r)
-      return n
-    })
+  const toggleReason = (r: Reason) => {
+    const on = !reasons.has(r)
+    const n = new Set(reasons)
+    if (on) n.add(r)
+    else n.delete(r)
+    setReasons(n)
+    if (r === 'unknown' || r === 'phrase') {
+      if (on) setPickMode(r)
+      else {
+        setPicks((p) => ({ ...p, [r]: new Set() }))
+        const other: Pick = r === 'unknown' ? 'phrase' : 'unknown'
+        setPickMode(n.has(other) ? other : null)
+      }
+    }
+  }
 
-  const toggle = (i: number) =>
-    setPicked((s) => {
-      const n = new Set(s)
+  const toggle = (i: number) => {
+    if (!pickMode) return
+    setPicks((p) => {
+      const n = new Set(p[pickMode])
       if (n.has(i)) n.delete(i)
       else n.add(i)
-      return n
+      return { ...p, [pickMode]: n }
     })
+  }
 
   const others = DRILLS.filter((d) => d.label !== filter && remaining(d.label) > 0)
   const words = current ? wordsOf(current.text) : []
@@ -198,8 +221,12 @@ export function Listening() {
             <>
               <p className="listen-text">
                 {words.map((w, i) =>
-                  phase === 'why' && reasons.has('unknown') ? (
-                    <button key={i} className={`listen-word${picked.has(i) ? ' picked' : ''}`} onClick={() => toggle(i)}>
+                  phase === 'why' && pickMode ? (
+                    <button
+                      key={i}
+                      className={`listen-word${picks.unknown.has(i) ? ' picked' : ''}${picks.phrase.has(i) ? ' picked-phrase' : ''}`}
+                      onClick={() => toggle(i)}
+                    >
                       {w}
                     </button>
                   ) : (
@@ -244,18 +271,33 @@ export function Listening() {
                       </button>
                     ))}
                   </div>
-                  {reasons.has('unknown') && (
+                  {reasons.has('unknown') && reasons.has('phrase') && (
+                    <div className="pick-mode">
+                      上の英文でタップして選ぶのは：
+                      <button className={pickMode === 'unknown' ? 'on' : ''} onClick={() => setPickMode('unknown')}>
+                        📕 知らない単語
+                      </button>
+                      <button className={pickMode === 'phrase' ? 'on' : ''} onClick={() => setPickMode('phrase')}>
+                        🧩 言い回し
+                      </button>
+                    </div>
+                  )}
+                  {pickMode === 'unknown' && (
                     <p className="listen-pick-note">📕 知らなかった単語を上の英文でタップ（続けて選ぶと 1 つの表現になります）</p>
+                  )}
+                  {pickMode === 'phrase' && (
+                    <p className="listen-pick-note">🧩 ピンと来なかった組み合わせを上の英文でタップ（例: cough と clear up）</p>
                   )}
                   <div className="judge">
                     <button className="primary-btn" onClick={() => record(level!)}>
-                      記録して次へ{reasons.has('unknown') && picked.size ? `（単語メモに${groups(picked)}つ）` : ''}
+                      記録して次へ{memoCount(reasons, picks) ? `（単語メモに${memoCount(reasons, picks)}つ）` : ''}
                     </button>
                     <button
                       className="sub-btn"
                       onClick={() => {
                         setReasons(new Set())
-                        setPicked(new Set())
+                        setPicks({ unknown: new Set(), phrase: new Set() })
+                        setPickMode(null)
                         setPhase('reveal')
                       }}
                     >
@@ -327,7 +369,7 @@ function WordMemos({ memos, setMemos }: { memos: WordMemo[]; setMemos: (f: (prev
       <ul className="memo-list">
         {(all ? list : list.slice(0, 10)).map((m) => (
           <li key={m.id}>
-            <span className="memo-src">{m.source === 'listening' ? '📕' : '📝'}</span>
+            <span className="memo-src">{m.kind === 'phrase' ? '🧩' : m.source === 'listening' ? '📕' : '📝'}</span>
             <strong>{m.word}</strong>
             {m.context && <span className="muted small"> {m.context}</span>}
             <button
@@ -355,3 +397,9 @@ function WordMemos({ memos, setMemos }: { memos: WordMemo[]; setMemos: (f: (prev
 
 /** 選んだ語のまとまりの数（隣り合った語は 1 つの表現） */
 const groups = (picked: Set<number>) => [...picked].filter((i) => !picked.has(i - 1)).length
+
+type Pick = 'unknown' | 'phrase'
+
+/** 単語メモに入る数（知らない単語のまとまり ＋ 言い回し 1 つ） */
+const memoCount = (reasons: Set<Reason>, picks: Record<Pick, Set<number>>) =>
+  (reasons.has('unknown') ? groups(picks.unknown) : 0) + (reasons.has('phrase') && picks.phrase.size ? 1 : 0)

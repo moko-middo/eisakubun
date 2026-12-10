@@ -1433,3 +1433,30 @@ button:disabled {
   color: #8a4b12;
   font-weight: 600;
 }
+.listen-word.picked-phrase {
+  background: #e3ecfb;
+  border: 1px solid #4a74c9;
+  color: #2c4f99;
+}
+.pick-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.pick-mode button {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+.pick-mode button.on {
+  border-color: var(--ok);
+  color: var(--ok);
+  font-weight: 700;
+}
