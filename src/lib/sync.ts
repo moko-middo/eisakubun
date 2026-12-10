@@ -26,6 +26,9 @@ const LISTS: Record<string, (x: Record<string, unknown>) => string> = {
   'sakubun.snapshots': (x) => String(x.id),
   'sakubun.drillMeta': (x) => String(x.name),
   'sakubun.overrides': (x) => String(x.id),
+  // 聞き取りの記録と単語メモ（単語メモは毎朝のドリル作りで読む）
+  'sakubun.listen.logs': (x) => `${x.problemId}|${x.at}`,
+  'sakubun.words': (x) => String(x.id),
 }
 const VALUES = ['sakubun.goal', 'sakubun.progos']
 const MAXES = ['sakubun.bestCombo']

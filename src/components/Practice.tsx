@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { speak } from '../lib/speech'
 import type { Problem } from '../types'
 import { grade, hintFor, matches, prepare, type Grade } from '../lib/problem'
 import { EARN } from '../lib/wallet'
@@ -20,26 +21,6 @@ interface Props {
   bonuses?: string[]
 }
 
-
-/** イギリス英語の声（端末に入っていれば。なければ en-GB の指定だけで読む） */
-function britishVoice() {
-  const voices = speechSynthesis.getVoices().filter((v) => /^en[-_]GB$/i.test(v.lang))
-  return voices.find((v) => /google|natural|enhanced|premium/i.test(v.name)) ?? voices[0]
-}
-
-function speak(text: string) {
-  if (!('speechSynthesis' in window)) return
-  speechSynthesis.cancel()
-  const u = new SpeechSynthesisUtterance(text)
-  u.lang = 'en-GB'
-  const voice = britishVoice()
-  if (voice) u.voice = voice
-  u.rate = 0.95
-  speechSynthesis.speak(u)
-}
-
-// 声の一覧はあとから読み込まれる端末があるので、先に読み込んでおく
-if (typeof window !== 'undefined' && 'speechSynthesis' in window) speechSynthesis.getVoices()
 
 export function Practice({ problem, position, onAnswered, onNext, onOverride, combo, newBest, badge, bonuses }: Props) {
   const { tokens, cards } = useMemo(() => prepare(problem), [problem])
