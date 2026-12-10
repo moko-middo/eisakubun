@@ -142,20 +142,12 @@ export function Listening() {
     setCount((c) => c + 1)
   }
 
+  // 引っかかりは一番大きい理由を 1 つだけ（もう一度押すと外れる）
   const toggleReason = (r: Reason) => {
     const on = !reasons.has(r)
-    const n = new Set(reasons)
-    if (on) n.add(r)
-    else n.delete(r)
-    setReasons(n)
-    if (r === 'unknown' || r === 'phrase') {
-      if (on) setPickMode(r)
-      else {
-        setPicks((p) => ({ ...p, [r]: new Set() }))
-        const other: Pick = r === 'unknown' ? 'phrase' : 'unknown'
-        setPickMode(n.has(other) ? other : null)
-      }
-    }
+    setReasons(on ? new Set([r]) : new Set())
+    setPicks({ unknown: new Set(), phrase: new Set() })
+    setPickMode(on && (r === 'unknown' || r === 'phrase') ? r : null)
   }
 
   const toggle = (i: number) => {
@@ -262,7 +254,7 @@ export function Listening() {
               ) : (
                 <>
                   <p className="judge-q">
-                    {LEVELS.find((l) => l.id === level)!.label}まで。引っかかりは？<small>（いくつでも・なしでもOK）</small>
+                    {LEVELS.find((l) => l.id === level)!.label}まで。一番の引っかかりは？<small>（1つだけ・なしでもOK）</small>
                   </p>
                   <div className="reasons">
                     {REASONS.map((r) => (
@@ -271,17 +263,6 @@ export function Listening() {
                       </button>
                     ))}
                   </div>
-                  {reasons.has('unknown') && reasons.has('phrase') && (
-                    <div className="pick-mode">
-                      上の英文でタップして選ぶのは：
-                      <button className={pickMode === 'unknown' ? 'on' : ''} onClick={() => setPickMode('unknown')}>
-                        📕 知らない単語
-                      </button>
-                      <button className={pickMode === 'phrase' ? 'on' : ''} onClick={() => setPickMode('phrase')}>
-                        🧩 言い回し
-                      </button>
-                    </div>
-                  )}
                   {pickMode === 'unknown' && (
                     <p className="listen-pick-note">📕 知らなかった単語を上の英文でタップ（続けて選ぶと 1 つの表現になります）</p>
                   )}
