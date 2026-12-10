@@ -20,7 +20,7 @@ export interface ListenLog {
   reasons?: Reason[]
   replays?: number
   /** 知らなかった単語 */
-  words?: string[]
+  words?: string[] // 選んだ語（📕 知らない単語のほか、👂 音・🧺 モノ・🇬🇧 文化でも）
   /** ピンと来なかった言い回し（cough … clear up） */
   phrase?: string
   /** 以前の版の判定 */

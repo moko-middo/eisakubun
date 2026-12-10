@@ -1438,6 +1438,17 @@ button:disabled {
   border: 1px solid #4a74c9;
   color: #2c4f99;
 }
+.listen-word.picked-sound {
+  background: #fdf0d5;
+  border: 1px solid #d99a1f;
+  color: #8a5a00;
+}
+.listen-word.picked-thing,
+.listen-word.picked-culture {
+  background: #e6f4ea;
+  border: 1px solid #3c8c5a;
+  color: #24633b;
+}
 .pick-mode {
   display: flex;
   flex-wrap: wrap;
