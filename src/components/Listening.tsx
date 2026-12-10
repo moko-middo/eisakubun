@@ -18,7 +18,13 @@ interface Item {
   prev?: ListenLog
 }
 
-const MARK: Record<ListenResult, string> = { ok: '✅ 聞き取れた', unknown: '📕 知らない単語', sound: '👂 知っているのに聞き取れなかった' }
+const MARK: Record<ListenResult, string> = {
+  ok: '🎯 完璧',
+  guess: '🤔 推測あり',
+  slow: '🔤 音は取れた・意味が遅れた',
+  unknown: '📕 知らない単語',
+  sound: '👂 知っているのに聞き取れなかった',
+}
 
 /** 聞き取りタブ: ドリルの英文を 1 文ずつ聞いて、聞き取れたかを自分で判定する */
 export function Listening() {
@@ -132,7 +138,7 @@ export function Listening() {
             {WEAK}（{weak.length}）
           </option>
         </select>
-        {filter === WEAK && <p className="muted small review-note">聞き取れなかった文の復習中。「✅ 聞き取れた」で卒業します。</p>}
+        {filter === WEAK && <p className="muted small review-note">完璧ではなかった文の復習中。「🎯 完璧」で卒業します。</p>}
       </div>
 
       {current ? (
@@ -192,7 +198,13 @@ export function Listening() {
               {phase === 'reveal' ? (
                 <div className="judge">
                   <button className="judge-btn ok" onClick={() => record('ok')}>
-                    ✅ 聞き取れた
+                    🎯 完璧
+                  </button>
+                  <button className="judge-btn" onClick={() => record('guess')}>
+                    🤔 推測あり
+                  </button>
+                  <button className="judge-btn" onClick={() => record('slow')}>
+                    🔤 音は取れた・意味が遅れた
                   </button>
                   <button className="judge-btn" onClick={() => setPhase('unknown')}>
                     📕 知らない単語があった
@@ -228,7 +240,7 @@ export function Listening() {
               : others.length > 0
                 ? `🎉 ${filter}を全部聞きました！`
                 : weak.length > 0
-                  ? `🎉 今あるドリルは全部聞きました！聞き取れなかった${weak.length}文は「${WEAK}」で復習しましょう。`
+                  ? `🎉 今あるドリルは全部聞きました！完璧でなかった${weak.length}文は「${WEAK}」で復習しましょう。`
                   : '🎉 今あるドリルは全部聞きました！新しいドリルが届くのを待ちましょう。'}
           </p>
           {filter !== WEAK && others.length > 0 && (

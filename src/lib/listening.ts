@@ -2,13 +2,15 @@ import type { Problem } from '../types'
 
 /**
  * 聞き取り。ドリルの英文を 1 文ずつ聞いて、聞き取れたかを自分で判定する
- * - ok: 聞き取れた
+ * - ok: 🎯 完璧（日本語のように意味が入ってきた）
+ * - guess: 🤔 推測あり（一部を文脈で補った）
+ * - slow: 🔤 音は取れたが、意味がピンと来るのが遅れた
  * - unknown: 知らない単語があった（その単語は単語メモへ）
  * - sound: 単語は全部知っているのに聞き取れなかった（聞き取れなかったところを残す）
  * 最後の判定が ok でない文は「聞き取り苦手」に入り、ok になるまで出る。
  * 文の中身も記録に残すので、ドリルのファイルが消えても復習できる
  */
-export type ListenResult = 'ok' | 'unknown' | 'sound'
+export type ListenResult = 'ok' | 'guess' | 'slow' | 'unknown' | 'sound'
 
 export interface ListenLog {
   problemId: string
