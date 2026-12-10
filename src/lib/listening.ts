@@ -1,26 +1,60 @@
 import type { Problem } from '../types'
 
 /**
- * 聞き取り。ドリルの英文を 1 文ずつ聞いて、聞き取れたかを自分で判定する
- * - ok: 🎯 完璧（日本語のように意味が入ってきた）
- * - guess: 🤔 推測あり（一部を文脈で補った）
- * - slow: 🔤 音は取れたが、意味がピンと来るのが遅れた
- * - unknown: 知らない単語があった（その単語は単語メモへ）
- * - sound: 単語は全部知っているのに聞き取れなかった（聞き取れなかったところを残す）
- * 最後の判定が ok でない文は「聞き取り苦手」に入り、ok になるまで出る。
+ * 聞き取り。ドリルの英文を 1 文ずつ聞いて、どこまで届いたか・何で引っかかったかを自分で記録する
+ * - level（どこまで届いたか）: sound 音 → gist 大意 → detail 詳細 → image 映像（＝完璧）
+ * - reasons（何で引っかかったか、いくつでも）: unknown 知らない単語 / sound 音が取れない / thing モノのイメージがない / culture 文化のイメージがない
+ * - replays: 文字を見る前に「もう一度聞く」を押した回数
+ * 映像まで届いて、聞き返しが 0 回なら卒業。そうでない文は「聞き取り苦手」に入る。
  * 文の中身も記録に残すので、ドリルのファイルが消えても復習できる
  */
-export type ListenResult = 'ok' | 'guess' | 'slow' | 'unknown' | 'sound'
+export type Level = 'sound' | 'gist' | 'detail' | 'image'
+export type Reason = 'unknown' | 'sound' | 'thing' | 'culture'
+/** 以前の版の判定（読み込みのためだけに残す） */
+type OldResult = 'ok' | 'guess' | 'slow' | 'unknown' | 'sound'
 
 export interface ListenLog {
   problemId: string
   at: string
-  result: ListenResult
-  /** unknown: 知らなかった単語 / sound: 聞き取れなかったところ */
+  level?: Level
+  reasons?: Reason[]
+  replays?: number
+  /** 知らなかった単語 */
   words?: string[]
+  /** 以前の版の判定 */
+  result?: OldResult
   text: string
   ja: string
   tag: string
+}
+
+export const LEVELS: { id: Level; label: string; hint: string }[] = [
+  { id: 'sound', label: '🔈 音', hint: '単語は聞こえた' },
+  { id: 'gist', label: '💬 大意', hint: '何の話かは分かった' },
+  { id: 'detail', label: '🔍 詳細', hint: '誰が何をどうしたかまで' },
+  { id: 'image', label: '🎬 映像', hint: '場面が絵として浮かんだ' },
+]
+export const REASONS: { id: Reason; label: string }[] = [
+  { id: 'unknown', label: '📕 知らない単語' },
+  { id: 'sound', label: '👂 音が取れない' },
+  { id: 'thing', label: '🧺 モノのイメージがない' },
+  { id: 'culture', label: '🇬🇧 文化のイメージがない' },
+]
+
+/** 卒業したか（映像まで届いて、聞き返しなし） */
+export const graduated = (l: ListenLog) => (l.level ? l.level === 'image' && !l.replays : l.result === 'ok')
+
+/** 記録の中身を短く（前回の表示用） */
+export function describe(l: ListenLog) {
+  if (!l.level) {
+    const old: Record<OldResult, string> = { ok: '🎯 完璧', guess: '🤔 推測あり', slow: '🔤 意味が遅れた', unknown: '📕 知らない単語', sound: '👂 聞き取れなかった' }
+    return l.result ? old[l.result] : ''
+  }
+  const parts = [`${LEVELS.find((x) => x.id === l.level)!.label}まで`]
+  if (l.replays) parts.push(`聞き返し${l.replays}回`)
+  for (const r of l.reasons ?? []) parts.push(REASONS.find((x) => x.id === r)!.label)
+  if (l.words?.length) parts.push(`（${l.words.join(' / ')}）`)
+  return parts.join('・')
 }
 
 /** 単語メモ（あとで毎朝のドリル作りに使う） */

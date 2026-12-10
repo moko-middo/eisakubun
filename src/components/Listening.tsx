@@ -1,7 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
 import { DRILLS } from '../data/drills'
 import { useLocalStorage } from '../hooks/useLocalStorage'
-import { latest, newId, sentenceOf, wordsOf, type ListenLog, type ListenResult, type WordMemo } from '../lib/listening'
+import {
+  describe,
+  graduated,
+  latest,
+  LEVELS,
+  newId,
+  REASONS,
+  sentenceOf,
+  wordsOf,
+  type Level,
+  type ListenLog,
+  type Reason,
+  type WordMemo,
+} from '../lib/listening'
 import { speak, stopSpeaking } from '../lib/speech'
 import { scheduleSync } from '../lib/sync'
 
@@ -18,14 +31,6 @@ interface Item {
   prev?: ListenLog
 }
 
-const MARK: Record<ListenResult, string> = {
-  ok: '🎯 完璧',
-  guess: '🤔 推測あり',
-  slow: '🔤 音は取れた・意味が遅れた',
-  unknown: '📕 知らない単語',
-  sound: '👂 知っているのに聞き取れなかった',
-}
-
 /** 聞き取りタブ: ドリルの英文を 1 文ずつ聞いて、聞き取れたかを自分で判定する */
 export function Listening() {
   const [logs, setLogs] = useLocalStorage<ListenLog[]>('sakubun.listen.logs', [])
@@ -35,12 +40,15 @@ export function Listening() {
   const [filter, setFilter] = useState(DRILLS[0]?.label ?? WEAK)
   // この回にもう出した文（聞き取り苦手は、判定が ok になるまで残るので、ひと回りずつ出す）
   const [seen, setSeen] = useState<Set<string>>(new Set())
-  const [phase, setPhase] = useState<'listen' | 'reveal' | 'unknown' | 'sound'>('listen')
+  const [phase, setPhase] = useState<'listen' | 'reveal' | 'why'>('listen')
+  const [level, setLevel] = useState<Level | null>(null)
+  const [reasons, setReasons] = useState<Set<Reason>>(new Set())
   const [picked, setPicked] = useState<Set<number>>(new Set())
+  const [replays, setReplays] = useState(0) // 文字を見る前に聞き返した回数
   const [count, setCount] = useState(0) // 何文目か（同じ文がもう一度出たときも読み上げ直すため）
 
   const last = useMemo(() => latest(logs), [logs])
-  const weak = [...last.values()].filter((l) => l.result !== 'ok')
+  const weak = [...last.values()].filter((l) => !graduated(l))
   const remaining = (label: string) => DRILLS.find((d) => d.label === label)?.problems.filter((p) => !last.has(p.id)).length ?? 0
 
   const queue: Item[] =
@@ -54,15 +62,19 @@ export function Listening() {
   if (filter === WEAK && pending.length === 0 && queue.length > 0) pending = queue
   const current = pending[0]
 
-  const play = (item = current) => {
-    if (!item) return
-    speak(item.text, { rate })
+  const play = () => {
+    if (!current) return
+    if (phase === 'listen') setReplays((n) => n + 1)
+    speak(current.text, { rate })
   }
 
   // 新しい文になったら、すぐに読み上げる
   useEffect(() => {
     setPhase('listen')
+    setLevel(null)
+    setReasons(new Set())
     setPicked(new Set())
+    setReplays(0)
     if (current) {
       const t = window.setTimeout(() => speak(current.text, { rate }), 300)
       return () => window.clearTimeout(t)
@@ -78,13 +90,14 @@ export function Listening() {
     setSeen(new Set())
   }
 
-  const record = (result: ListenResult) => {
+  const record = (lv: Level) => {
     if (!current) return
+    const why = lv === 'image' ? [] : REASONS.map((r) => r.id).filter((r) => reasons.has(r))
     const words = wordsOf(current.text)
     // 隣り合った語は 1 つの表現にまとめる（sort + it + out → sort it out）
     const chosen: string[] = []
     let prev = -2
-    for (const i of [...picked].sort((a, b) => a - b)) {
+    for (const i of why.includes('unknown') ? [...picked].sort((a, b) => a - b) : []) {
       if (i === prev + 1) chosen[chosen.length - 1] += ` ${words[i]}`
       else chosen.push(words[i])
       prev = i
@@ -92,14 +105,16 @@ export function Listening() {
     const log: ListenLog = {
       problemId: current.id,
       at: new Date().toISOString(),
-      result,
+      level: lv,
+      ...(why.length ? { reasons: why } : {}),
+      ...(replays ? { replays } : {}),
       ...(chosen.length ? { words: chosen } : {}),
       text: current.text,
       ja: current.ja,
       tag: current.tag,
     }
     setLogs((prev) => [...prev, log])
-    if (result === 'unknown' && chosen.length) {
+    if (chosen.length) {
       setMemos((prev) => {
         const have = new Set(prev.map((m) => m.word.toLowerCase()))
         const add = chosen
@@ -113,6 +128,14 @@ export function Listening() {
     setSeen((s) => new Set([...s, current.id]))
     setCount((c) => c + 1)
   }
+
+  const toggleReason = (r: Reason) =>
+    setReasons((s) => {
+      const n = new Set(s)
+      if (n.has(r)) n.delete(r)
+      else n.add(r)
+      return n
+    })
 
   const toggle = (i: number) =>
     setPicked((s) => {
@@ -138,7 +161,7 @@ export function Listening() {
             {WEAK}（{weak.length}）
           </option>
         </select>
-        {filter === WEAK && <p className="muted small review-note">完璧ではなかった文の復習中。「🎯 完璧」で卒業します。</p>}
+        {filter === WEAK && <p className="muted small review-note">映像まで届かなかった文・聞き返した文の復習中。聞き返さずに「🎬 映像」まで届けば卒業します。</p>}
       </div>
 
       {current ? (
@@ -163,32 +186,24 @@ export function Listening() {
 
           {current.prev && phase === 'listen' && (
             <p className="muted small">
-              前回：{MARK[current.prev.result]}
-              {current.prev.words?.length ? `（${current.prev.words.join(' / ')}）` : ''}
+              前回：{describe(current.prev)}
             </p>
           )}
 
           {phase === 'listen' ? (
             <button className="primary-btn next" onClick={() => setPhase('reveal')}>
-              文字を見る
+              文字を見る{replays ? `（聞き返し${replays}回）` : ''}
             </button>
           ) : (
             <>
-              {phase !== 'reveal' && (
-                <p className="listen-pick-note">
-                  {phase === 'unknown'
-                    ? '📕 知らなかった単語をタップしてください（続けて選ぶと 1 つの表現になります）'
-                    : '👂 聞き取れなかったところをタップしてください'}
-                </p>
-              )}
               <p className="listen-text">
                 {words.map((w, i) =>
-                  phase === 'reveal' ? (
-                    <span key={i}>{w} </span>
-                  ) : (
+                  phase === 'why' && reasons.has('unknown') ? (
                     <button key={i} className={`listen-word${picked.has(i) ? ' picked' : ''}`} onClick={() => toggle(i)}>
                       {w}
                     </button>
+                  ) : (
+                    <span key={i}>{w} </span>
                   ),
                 )}
               </p>
@@ -196,38 +211,58 @@ export function Listening() {
               {current.note && <p className="note">{current.note}</p>}
 
               {phase === 'reveal' ? (
-                <div className="judge">
-                  <button className="judge-btn ok" onClick={() => record('ok')}>
-                    🎯 完璧
-                  </button>
-                  <button className="judge-btn" onClick={() => record('guess')}>
-                    🤔 推測あり
-                  </button>
-                  <button className="judge-btn" onClick={() => record('slow')}>
-                    🔤 音は取れた・意味が遅れた
-                  </button>
-                  <button className="judge-btn" onClick={() => setPhase('unknown')}>
-                    📕 知らない単語があった
-                  </button>
-                  <button className="judge-btn" onClick={() => setPhase('sound')}>
-                    👂 知っているのに聞き取れなかった
-                  </button>
-                </div>
+                <>
+                  <p className="judge-q">どこまで届いた？</p>
+                  <div className="levels">
+                    {LEVELS.map((l) => (
+                      <button
+                        key={l.id}
+                        className={`level-btn${l.id === 'image' ? ' ok' : ''}`}
+                        onClick={() => {
+                          if (l.id === 'image') record('image')
+                          else {
+                            setLevel(l.id)
+                            setPhase('why')
+                          }
+                        }}
+                      >
+                        <b>{l.label}</b>
+                        <small>{l.hint}</small>
+                      </button>
+                    ))}
+                  </div>
+                </>
               ) : (
-                <div className="judge">
-                  <button className="primary-btn" onClick={() => record(phase)}>
-                    記録して次へ{picked.size ? `（${picked.size}語）` : ''}
-                  </button>
-                  <button
-                    className="sub-btn"
-                    onClick={() => {
-                      setPicked(new Set())
-                      setPhase('reveal')
-                    }}
-                  >
-                    戻る
-                  </button>
-                </div>
+                <>
+                  <p className="judge-q">
+                    {LEVELS.find((l) => l.id === level)!.label}まで。引っかかりは？<small>（いくつでも・なしでもOK）</small>
+                  </p>
+                  <div className="reasons">
+                    {REASONS.map((r) => (
+                      <button key={r.id} className={`reason-chip${reasons.has(r.id) ? ' on' : ''}`} onClick={() => toggleReason(r.id)}>
+                        {r.label}
+                      </button>
+                    ))}
+                  </div>
+                  {reasons.has('unknown') && (
+                    <p className="listen-pick-note">📕 知らなかった単語を上の英文でタップ（続けて選ぶと 1 つの表現になります）</p>
+                  )}
+                  <div className="judge">
+                    <button className="primary-btn" onClick={() => record(level!)}>
+                      記録して次へ{reasons.has('unknown') && picked.size ? `（単語メモに${groups(picked)}つ）` : ''}
+                    </button>
+                    <button
+                      className="sub-btn"
+                      onClick={() => {
+                        setReasons(new Set())
+                        setPicked(new Set())
+                        setPhase('reveal')
+                      }}
+                    >
+                      戻る
+                    </button>
+                  </div>
+                </>
               )}
             </>
           )}
@@ -317,3 +352,6 @@ function WordMemos({ memos, setMemos }: { memos: WordMemo[]; setMemos: (f: (prev
   )
 }
 
+
+/** 選んだ語のまとまりの数（隣り合った語は 1 つの表現） */
+const groups = (picked: Set<number>) => [...picked].filter((i) => !picked.has(i - 1)).length
