@@ -1291,32 +1291,6 @@ button:disabled {
   color: var(--ok);
   font-weight: 700;
 }
-.listen-repeat {
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.repeat-pause {
-  margin: 8px 0;
-  font-size: 0.9rem;
-  color: var(--ok);
-  font-weight: 600;
-}
-.repeat-pause i {
-  display: block;
-  height: 4px;
-  margin-top: 4px;
-  border-radius: 2px;
-  background: var(--ok);
-  animation: repeat-shrink linear forwards;
-  transform-origin: left;
-}
-@keyframes repeat-shrink {
-  from { transform: scaleX(1); }
-  to { transform: scaleX(0); }
-}
 .listen-text {
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 1.3rem;

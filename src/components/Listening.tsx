@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { DRILLS } from '../data/drills'
 import { useLocalStorage } from '../hooks/useLocalStorage'
-import { latest, newId, repeatPause, sentenceOf, wordsOf, type ListenLog, type ListenResult, type WordMemo } from '../lib/listening'
+import { latest, newId, sentenceOf, wordsOf, type ListenLog, type ListenResult, type WordMemo } from '../lib/listening'
 import { speak, stopSpeaking } from '../lib/speech'
 import { scheduleSync } from '../lib/sync'
 
@@ -25,13 +25,11 @@ export function Listening() {
   const [logs, setLogs] = useLocalStorage<ListenLog[]>('sakubun.listen.logs', [])
   const [memos, setMemos] = useLocalStorage<WordMemo[]>('sakubun.words', [])
   const [rate, setRate] = useLocalStorage('sakubun.listen.rate', 1)
-  const [repeat, setRepeat] = useLocalStorage('sakubun.listen.repeat', true)
   const [filter, setFilter] = useState(DRILLS[0]?.label ?? WEAK)
   // この回にもう出した文（聞き取り苦手は、判定が ok になるまで残るので、ひと回りずつ出す）
   const [seen, setSeen] = useState<Set<string>>(new Set())
   const [phase, setPhase] = useState<'listen' | 'reveal' | 'unknown' | 'sound'>('listen')
   const [picked, setPicked] = useState<Set<number>>(new Set())
-  const [pause, setPause] = useState<{ key: number; seconds: number } | null>(null)
   const [count, setCount] = useState(0) // 何文目か（声を替えるため）
 
   const last = useMemo(() => latest(logs), [logs])
@@ -51,33 +49,19 @@ export function Listening() {
 
   const play = (item = current) => {
     if (!item) return
-    setPause(null)
-    speak(item.text, {
-      rate,
-      voice: count,
-      onEnd: () => {
-        if (repeat) setPause({ key: Date.now(), seconds: repeatPause(item.text) / rate })
-      },
-    })
+    speak(item.text, { rate, voice: count })
   }
 
   // 新しい文になったら、すぐに読み上げる
   useEffect(() => {
     setPhase('listen')
     setPicked(new Set())
-    setPause(null)
     if (current) {
       const t = window.setTimeout(() => play(current), 300)
       return () => window.clearTimeout(t)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.id, count])
-
-  useEffect(() => {
-    if (!pause) return
-    const t = window.setTimeout(() => setPause(null), pause.seconds * 1000)
-    return () => window.clearTimeout(t)
-  }, [pause])
 
   useEffect(() => () => stopSpeaking(), [])
 
@@ -168,16 +152,7 @@ export function Listening() {
                 </button>
               ))}
             </div>
-            <label className="listen-repeat">
-              <input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} /> 聞いたあとにリピートの間
-            </label>
           </div>
-          {pause && (
-            <div className="repeat-pause">
-              <span>🗣 声に出してリピート</span>
-              <i key={pause.key} style={{ animationDuration: `${pause.seconds}s` }} />
-            </div>
-          )}
 
           {current.prev && phase === 'listen' && (
             <p className="muted small">

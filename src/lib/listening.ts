@@ -49,7 +49,4 @@ export function latest(logs: ListenLog[]): Map<string, ListenLog> {
   return map
 }
 
-/** リピート用の間（秒）。1 語 0.55 秒、最低 4 秒 */
-export const repeatPause = (text: string) => Math.max(4, text.split(/\s+/).length * 0.55)
-
 export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
