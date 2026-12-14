@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AnswerLog, Problem } from './types'
-import { ALL_PROBLEMS, DRILLS, PROBLEMS } from './data/drills'
+import { ALL_PROBLEMS, DRILLS, LISTENING_DRILLS, PROBLEMS } from './data/drills'
 import { refreshGloss } from './lib/drill'
 import { GRADUATE, metaOf, notebook, type DrillMeta, type Snapshot } from './lib/notebook'
 import { useLocalStorage } from './hooks/useLocalStorage'
@@ -22,7 +22,7 @@ type Tab = 'practice' | 'rewards' | 'stats' | 'settings' // rewards は💰ボ�
 
 const ALL = 'すべて'
 const REVIEW = '苦手ノート'
-/** 最初は一番新しいドリルを出す */
+/** 最初は英作文待ちの一番古いドリルを出す */
 const NEWEST = DRILLS[0]?.label ?? ALL
 /** ファイルが残っている問題。苦手ノートの問題は、ファイルが消えてもコピーから引く */
 const FILE_PROBLEMS = new Map(ALL_PROBLEMS.map((p) => [p.id, p]))
@@ -366,6 +366,9 @@ export default function App() {
                 {REVIEW}（{noteIds.size}）
               </option>
             </select>
+            <p className="muted small review-note">
+              ✍️ 英作文待ち {DRILLS.length}本{LISTENING_DRILLS > 0 ? `・🎧 聞き取り中 ${LISTENING_DRILLS}本` : ''}
+            </p>
             {session.filter === REVIEW ? (
               <p className="muted small review-note">苦手ノートの復習中。正解すると卒業します。</p>
             ) : null}
@@ -388,7 +391,7 @@ export default function App() {
             <div className="done">
               <p>
                 {PROBLEMS.length === 0
-                  ? 'まだドリルがありません。content/drills/ に MD ファイルが入ると、ここに問題が出ます。'
+                  ? '英作文待ちのドリルがありません。聞き取りドリルで 20 文全部聞き終わったドリルが、ここに出ます。'
                   : allDone && session.filter === REVIEW
                     ? '🎉 苦手ノートを全部卒業しました！'
                     : allDone
