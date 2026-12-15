@@ -1471,3 +1471,112 @@ button:disabled {
   color: var(--ok);
   font-weight: 700;
 }
+
+/* 履歴タブ（カレンダー） */
+.effort {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 8px 0 16px;
+  text-align: center;
+}
+.effort div {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.effort strong {
+  font-size: 1.15em;
+}
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.cal-head .link-btn {
+  font-size: 1.4em;
+  padding: 4px 12px;
+}
+.cal-sum {
+  text-align: center;
+  margin: 2px 0 8px;
+}
+.cal {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.cal-week {
+  text-align: center;
+}
+.cal-day {
+  aspect-ratio: 1;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 1.1;
+}
+.cal-day:disabled {
+  opacity: 0.55;
+}
+.cal-date {
+  font-size: 0.8em;
+}
+.cal-n {
+  font-size: 0.7em;
+  font-weight: 700;
+}
+.cal-day.lv1,
+.cal-key.lv1 {
+  background: color-mix(in srgb, var(--primary) 20%, var(--surface));
+}
+.cal-day.lv2,
+.cal-key.lv2 {
+  background: color-mix(in srgb, var(--primary) 55%, var(--surface));
+}
+.cal-day.lv3,
+.cal-key.lv3 {
+  background: var(--primary);
+  color: #fff;
+}
+.cal-day.today {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.cal-day.picked {
+  outline: 2px solid #d99a1f;
+  outline-offset: -2px;
+}
+.cal-legend {
+  margin-top: 8px;
+}
+.cal-key {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+.day-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.day-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.day-list p {
+  margin: 2px 0;
+}
