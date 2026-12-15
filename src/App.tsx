@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AnswerLog, Problem } from './types'
-import { ALL_PROBLEMS, DRILLS, LISTENING_DRILLS, PROBLEMS } from './data/drills'
+import { ALL_PROBLEMS, DONE_DRILLS, DRILLS, LISTENING_DRILLS, PROBLEMS } from './data/drills'
 import { refreshGloss } from './lib/drill'
 import { GRADUATE, metaOf, notebook, type DrillMeta, type Snapshot } from './lib/notebook'
 import { useLocalStorage } from './hooks/useLocalStorage'
@@ -372,12 +372,18 @@ export default function App() {
                   {d.label}（残り{remaining(d.label)}）
                 </option>
               ))}
+              {DONE_DRILLS.map((d) => (
+                <option key={d.name} value={`done:${d.name}`} disabled>
+                  ✅ {d.label}（完了）
+                </option>
+              ))}
               <option value={REVIEW} disabled={noteIds.size === 0 && session.filter !== REVIEW}>
                 {REVIEW}（{countNotes.size}）
               </option>
             </select>
             <p className="muted small review-note">
               ✍️ 英作文待ち {DRILLS.length}本{LISTENING_DRILLS > 0 ? `・🎧 聞き取り中 ${LISTENING_DRILLS}本` : ''}
+              {DONE_DRILLS.length > 0 ? `・✅ 完了 ${DONE_DRILLS.length}本` : ''}
             </p>
             {session.filter === REVIEW ? (
               <p className="muted small review-note">苦手ノートの復習中。正解すると卒業します。</p>
