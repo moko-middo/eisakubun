@@ -191,7 +191,17 @@ export default function App() {
   // 同じ問題が続けて出たときも Practice を作り直すための番号
   const [round, setRound] = useState(0)
 
-  const remaining = (tag: string) => PROBLEMS.filter((p) => p.tag === tag && eligible(tag, p.id, answeredIds, noteIds)).length
+  // 答え合わせのあと「次へ」を押すまでは、残りの数を減らさない（いま答え合わせした記録を除いて数える）
+  const countLogs = useMemo(() => {
+    const r = reviewing?.log
+    return r ? logs.filter((l) => !(l.problemId === r.problemId && l.at === r.at)) : logs
+  }, [logs, reviewing])
+  const countAnswered = useMemo(() => new Set(countLogs.map((l) => l.problemId)), [countLogs])
+  const countNotes = useMemo(() => {
+    const st = notebook(countLogs)
+    return new Set([...st].filter(([id, x]) => !x.graduated && lookup.has(id)).map(([id]) => id))
+  }, [countLogs, lookup])
+  const remaining = (tag: string) => PROBLEMS.filter((p) => p.tag === tag && eligible(tag, p.id, countAnswered, countNotes)).length
 
   const start = (f: string) => {
     setSession(newSession(f, noteIds, lookup, answeredIds))
@@ -204,7 +214,7 @@ export default function App() {
   const endless = session.endlessFrom !== undefined && session.index >= session.endlessFrom
   const position =
     session.filter === REVIEW
-      ? `残り ${noteIds.size}問`
+      ? `残り ${countNotes.size}問`
       : endless
         ? `おすすめ ${session.index - session.endlessFrom! + 1}問目`
         : `${session.index + 1} / ${session.endlessFrom ?? queue.length}`
@@ -363,7 +373,7 @@ export default function App() {
                 </option>
               ))}
               <option value={REVIEW} disabled={noteIds.size === 0 && session.filter !== REVIEW}>
-                {REVIEW}（{noteIds.size}）
+                {REVIEW}（{countNotes.size}）
               </option>
             </select>
             <p className="muted small review-note">
