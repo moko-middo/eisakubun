@@ -45,4 +45,6 @@ export interface AnswerLog {
   problemId: string
   correct: boolean
   at: string
+  /** 間違えたときの自分の答え（分析タブの「間違いのくせ」で使う） */
+  answer?: string
 }

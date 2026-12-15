@@ -7,7 +7,7 @@ import { EARN } from '../lib/wallet'
 interface Props {
   problem: Problem
   position: string
-  onAnswered: (correct: boolean) => void
+  onAnswered: (correct: boolean, answer: string) => void
   onNext: () => void
   /** 「これも正解」ボタン（不正解のときに出す） */
   onOverride?: () => void
@@ -57,7 +57,7 @@ export function Practice({ problem, position, onAnswered, onNext, onOverride, co
     const words = placed.map((id) => (cards[id].typed ? typed[id] : cards[id].label))
     const g = grade(tokens, words)
     setResult(g)
-    onAnswered(g.correct)
+    onAnswered(g.correct, words.join(' '))
     speak(answerText)
   }
 

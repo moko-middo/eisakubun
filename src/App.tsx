@@ -11,6 +11,7 @@ import { DailyBar } from './components/DailyBar'
 import { Confetti } from './components/Confetti'
 import { Practice } from './components/Practice'
 import { Stats } from './components/Stats'
+import { Analysis } from './components/Analysis'
 import { useSyncConfig } from './components/SyncSettings'
 import { useNewVersion } from './hooks/useNewVersion'
 import { scheduleSync, syncNow } from './lib/sync'
@@ -18,7 +19,7 @@ import { Earnings } from './components/Earnings'
 import { Settings } from './components/Settings'
 import { combos, EARN, earnings, NOTE_CLEAR, yen } from './lib/wallet'
 
-type Tab = 'practice' | 'rewards' | 'stats' | 'settings' // rewards は💰ボタンから開くページ
+type Tab = 'practice' | 'analysis' | 'rewards' | 'stats' | 'settings' // rewards は💰ボタンから開くページ
 
 const ALL = 'すべて'
 const REVIEW = '苦手ノート'
@@ -252,8 +253,8 @@ export default function App() {
     setRound((r) => r + 1)
   }, [])
 
-  const answered = (problem: Problem, position: string, correct: boolean) => {
-    const log = { problemId: problem.id, correct, at: new Date().toISOString() }
+  const answered = (problem: Problem, position: string, correct: boolean, answer: string) => {
+    const log: AnswerLog = { problemId: problem.id, correct, at: new Date().toISOString(), ...(correct ? {} : { answer }) }
     setLogs((prev) => [...prev, log])
     // 連続正解は解いた記録から数える（開き直しても続きから。ボーナスもここから）
     const info = combos([...logs, log])
@@ -346,6 +347,9 @@ export default function App() {
         <button className={tab === 'practice' ? 'active' : ''} onClick={() => switchTab('practice')}>
           練習
         </button>
+        <button className={tab === 'analysis' ? 'active' : ''} onClick={() => switchTab('analysis')}>
+          分析
+        </button>
         <button className={tab === 'stats' ? 'active' : ''} onClick={() => switchTab('stats')}>
           履歴
         </button>
@@ -356,6 +360,8 @@ export default function App() {
 
       {tab === 'rewards' ? (
         <Earnings days={days} onBack={() => switchTab('practice')} />
+      ) : tab === 'analysis' ? (
+        <Analysis logs={logs} lookup={lookup} />
       ) : tab === 'stats' ? (
         <Stats logs={logs} bestCombo={bestCombo} goal={goal} />
       ) : tab === 'settings' ? (
@@ -395,7 +401,7 @@ export default function App() {
               key={`${round}-${shown.problem.id}`}
               problem={shown.problem}
               position={shown.position}
-              onAnswered={(correct) => answered(shown.problem, shown.position, correct)}
+              onAnswered={(correct, answer) => answered(shown.problem, shown.position, correct, answer)}
               onNext={next}
               onOverride={reviewing ? overrideAnswer : undefined}
               combo={reviewing ? shown.combo : 0}
