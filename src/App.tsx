@@ -357,7 +357,7 @@ export default function App() {
       {tab === 'rewards' ? (
         <Earnings days={days} onBack={() => switchTab('practice')} />
       ) : tab === 'stats' ? (
-        <Stats logs={logs} bestCombo={bestCombo} goal={goal} lookup={lookup} />
+        <Stats logs={logs} bestCombo={bestCombo} goal={goal} />
       ) : tab === 'settings' ? (
         <Settings hasLogs={logs.length > 0} onReset={() => {
             setLogs([])

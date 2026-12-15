@@ -1527,7 +1527,7 @@ button:disabled {
   padding: 0;
   line-height: 1.1;
 }
-.cal-day:disabled {
+.cal-day.lv0 {
   opacity: 0.55;
 }
 .cal-date {

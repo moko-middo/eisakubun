@@ -1,24 +1,21 @@
 import { useState } from 'react'
 import { localDate } from '../lib/habit'
-import type { AnswerLog, Problem } from '../types'
+import type { AnswerLog } from '../types'
 
 interface Props {
   logs: AnswerLog[]
   bestCombo: number
   /** 1 日の目標（色の濃さの目安） */
   goal: number
-  /** 問題の中身（苦手ノートのコピーも含む） */
-  lookup: Map<string, Problem>
 }
 
 const WEEK = ['日', '月', '火', '水', '木', '金', '土']
 const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0)
 
-/** 履歴タブ: がんばった日がひと目で分かるカレンダー。日をタップすると、その日に解いた問題 */
-export function Stats({ logs, bestCombo, goal, lookup }: Props) {
+/** 履歴タブ: がんばった日がひと目で分かるカレンダー（やる気を出すためのもの） */
+export function Stats({ logs, bestCombo, goal }: Props) {
   const now = new Date()
   const [month, setMonth] = useState(() => new Date(now.getFullYear(), now.getMonth(), 1))
-  const [picked, setPicked] = useState<string | null>(null)
 
   const correct = logs.filter((l) => l.correct).length
   const byDay = new Map<string, AnswerLog[]>()
@@ -39,7 +36,6 @@ export function Stats({ logs, bestCombo, goal, lookup }: Props) {
   const today = localDate(now)
   const isThisMonth = y === now.getFullYear() && m === now.getMonth()
 
-  const dayLogs = picked ? [...(byDay.get(picked) ?? [])].sort((a, b) => a.at.localeCompare(b.at)) : []
 
   return (
     <section className="calendar-page">
@@ -83,15 +79,10 @@ export function Stats({ logs, bestCombo, goal, lookup }: Props) {
           if (!d) return <span key={`e${i}`} />
           const n = byDay.get(d)?.length ?? 0
           return (
-            <button
-              key={d}
-              className={`cal-day lv${levelOf(n)}${d === today ? ' today' : ''}${d === picked ? ' picked' : ''}`}
-              onClick={() => setPicked(d === picked ? null : d)}
-              disabled={n === 0}
-            >
+            <div key={d} className={`cal-day lv${levelOf(n)}${d === today ? ' today' : ''}`}>
               <span className="cal-date">{Number(d.slice(8))}</span>
               {n > 0 && <span className="cal-n">{n}</span>}
-            </button>
+            </div>
           )
         })}
       </div>
@@ -99,26 +90,6 @@ export function Stats({ logs, bestCombo, goal, lookup }: Props) {
         <span className="cal-key lv1" /> 少し　<span className="cal-key lv2" /> {goal}問以上　<span className="cal-key lv3" /> {goal * 2}問以上
       </p>
 
-      {picked && (
-        <>
-          <h3 className="section-title">
-            {Number(picked.slice(5, 7))}/{Number(picked.slice(8))} に解いた問題（{dayLogs.length}・正解 {dayLogs.filter((l) => l.correct).length}）
-          </h3>
-          <ul className="day-list small">
-            {dayLogs.map((l) => {
-              const p = lookup.get(l.problemId)
-              return (
-                <li key={`${l.problemId}|${l.at}`}>
-                  <p>
-                    {l.correct ? '⭕' : '❌'} {p?.ja ?? l.problemId}
-                  </p>
-                  {p && <p className="muted">{p.tag}</p>}
-                </li>
-              )
-            })}
-          </ul>
-        </>
-      )}
     </section>
   )
 }
