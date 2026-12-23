@@ -174,6 +174,23 @@ export function wrongFeedback(sound: boolean) {
   if (sound) playWrong(audio(), out())
 }
 
+/** ファンファーレが鳴り終わる時刻（それまで読み上げを待つ） */
+let quietAt = 0
+/** ファンファーレを鳴らす予定を入れる（delay ミリ秒後に鳴り始め、約 3 秒鳴る） */
+export function holdForFanfare(delay: number) {
+  quietAt = Math.max(quietAt, Date.now() + delay + 3000)
+}
+/** ファンファーレが鳴っていなければすぐ、鳴っていれば鳴り終わってから fn を呼ぶ */
+export function whenQuiet(fn: () => void): () => void {
+  const wait = quietAt - Date.now()
+  if (wait <= 0) {
+    fn()
+    return () => {}
+  }
+  const t = window.setTimeout(fn, wait)
+  return () => window.clearTimeout(t)
+}
+
 /** 今日の目標達成 */
 export function goalFeedback(sound: boolean) {
   vibrate([80, 60, 80, 60, 160])

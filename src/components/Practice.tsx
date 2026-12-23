@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { whenQuiet } from '../lib/habit'
 import { speak } from '../lib/speech'
 import type { Problem } from '../types'
 import { grade, hintFor, matches, prepare, type Grade } from '../lib/problem'
@@ -58,8 +59,12 @@ export function Practice({ problem, position, onAnswered, onNext, onOverride, co
     const g = grade(tokens, words)
     setResult(g)
     onAnswered(g.correct, words.join(' '))
-    speak(answerText)
+    // 今日の目標に届いたときは、ファンファーレが鳴り終わってから読み上げる
+    cancelSpeak.current = whenQuiet(() => speak(answerText))
   }
+  // 次の問題に進んだら、待っている読み上げはやめる
+  const cancelSpeak = useRef<() => void>(() => {})
+  useEffect(() => () => cancelSpeak.current(), [answerText])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

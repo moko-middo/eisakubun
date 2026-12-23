@@ -6,7 +6,7 @@ import { GRADUATE, metaOf, notebook, type DrillMeta, type Snapshot } from './lib
 import { useLocalStorage } from './hooks/useLocalStorage'
 import { shuffle } from './lib/problem'
 import { applyOverrides, logId, type Override } from './lib/overrides'
-import { correctFeedback, daily, goalFeedback, localDate, wrongFeedback } from './lib/habit'
+import { correctFeedback, daily, goalFeedback, holdForFanfare, localDate, wrongFeedback } from './lib/habit'
 import { DailyBar } from './components/DailyBar'
 import { Confetti } from './components/Confetti'
 import { Practice } from './components/Practice'
@@ -268,6 +268,7 @@ export default function App() {
     // 今日の目標をちょうど達成したとき・苦手ノートを全部卒業したときは花火
     const cleared = info[info.length - 1].bonuses.some((b) => b.label === NOTE_CLEAR)
     if (today.today + 1 === goal || cleared) {
+      if (sound) holdForFanfare(350) // 答えの読み上げは、鳴り終わってから
       setTimeout(() => goalFeedback(sound), 350)
       setCelebrate(cleared ? 'clear' : 'goal')
       window.clearTimeout(celebrateTimer.current)
