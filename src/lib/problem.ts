@@ -346,8 +346,43 @@ export function grade(tokens: Token[], answer: string[]): Grade {
   return { correct, positions: correct ? got.map(() => true) : positions }
 }
 
-export function prepare(p: Problem) {
-  return { tokens: p.tokens, cards: makeCards(p.tokens) }
+const ENDS = /[,.;:?!]$/
+/**
+ * 穴うめで組み立てる位置（覚える語句と、そのまわり）。
+ * 覚える語句（入力式）ごとに、前後の語を足して 4 語くらいのかたまりにする。読点・文の切れ目はまたがない。
+ * 覚える語句がない文は、まん中あたりの 4 語。
+ */
+export function blankSpan(tokens: Token[], size = 4): number[] {
+  const n = tokens.length
+  if (n <= size + 1) return tokens.map((_, i) => i)
+  const centers = tokens.map((t, i) => (t.gloss ? i : -1)).filter((i) => i >= 0)
+  if (!centers.length) centers.push(Math.floor(n / 2))
+  const out = new Set<number>()
+  const grow = (c: number, cross: boolean) => {
+    let from = c
+    let to = c // 含む
+    for (let step = 0; to - from + 1 < size && step < size * 2; step++) {
+      const canLeft = from > 0 && (cross || !ENDS.test(tokens[from - 1].display))
+      const canRight = to < n - 1 && (cross || !ENDS.test(tokens[to].display))
+      // 左（主語や動詞の側）を先に足す
+      if (canLeft && (step % 2 === 0 || !canRight)) from--
+      else if (canRight) to++
+      else break
+    }
+    return [from, to]
+  }
+  for (const c of centers) {
+    let [from, to] = grow(c, false)
+    // 短い節で 3 語に届かないときだけ、読点をまたいで足す
+    if (to - from + 1 < 3) [from, to] = grow(c, true)
+    for (let i = from; i <= to; i++) out.add(i)
+  }
+  return [...out].sort((a, b) => a - b)
+}
+
+export function prepare(p: Problem, fill = false) {
+  const blanks = fill ? blankSpan(p.tokens) : p.tokens.map((_, i) => i)
+  return { tokens: p.tokens, blanks, cards: makeCards(blanks.map((i) => p.tokens[i])) }
 }
 
 /** ヒント: 各語の最初の文字だけ見せる（例: booking reference → b······ r········） */

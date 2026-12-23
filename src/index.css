@@ -1633,3 +1633,17 @@ button:disabled {
   outline: 2px dashed var(--primary);
   transform: scale(1.06);
 }
+
+/* 穴うめ：最初から並んでいる語と、空いている所 */
+.answer-area .fixed-word {
+  align-self: center;
+  padding: 6px 0;
+  font-size: 1.02rem;
+}
+.answer-area .blank-slot {
+  display: inline-block;
+  width: 52px;
+  height: 38px;
+  border-bottom: 2px solid var(--primary);
+  align-self: center;
+}

@@ -157,6 +157,8 @@ export default function App() {
     inNote?: boolean
   } | null>(null)
   const [goal, setGoal] = useLocalStorage('sakubun.goal', 10)
+  // 穴うめ（覚える語句のまわりだけ組み立てる）。オフにすると文全体を組み立てる
+  const [fill, setFill] = useLocalStorage('sakubun.fill', true)
   // お財布（残高・ごほうび・PROGOS）はお財布アプリ（moko-middo/wallet）へ引っ越した。
   // 以前の記録（sakubun.wallet・sakubun.rewards・sakubun.progos）は、同期のファイルにそのまま残してある
   const [sound, setSound] = useLocalStorage('sakubun.sound', true)
@@ -369,7 +371,7 @@ export default function App() {
         <Settings hasLogs={logs.length > 0} onReset={() => {
             setLogs([])
             setOverrides([])
-          }} goal={goal} onGoalChange={setGoal} />
+          }} goal={goal} onGoalChange={setGoal} fill={fill} onFillChange={setFill} />
       ) : (
         <>
           <div className="filter">
@@ -409,6 +411,7 @@ export default function App() {
               newBest={reviewing ? shown.newBest : false}
               badge={reviewing ? shown.badge : undefined}
               bonuses={reviewing ? shown.bonuses : undefined}
+              fill={fill}
             />
           ) : (
             <div className="done">

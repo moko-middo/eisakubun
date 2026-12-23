@@ -20,11 +20,15 @@ interface Props {
   badge?: string
   /** 連続正解のボーナス（「🔥 5連続ボーナス +30円」など） */
   bonuses?: string[]
+  /** 穴うめ（覚える語句のまわりだけ組み立てる） */
+  fill?: boolean
 }
 
 
-export function Practice({ problem, position, onAnswered, onNext, onOverride, combo, newBest, badge, bonuses }: Props) {
-  const { tokens, cards } = useMemo(() => prepare(problem), [problem])
+export function Practice({ problem, position, onAnswered, onNext, onOverride, combo, newBest, badge, bonuses, fill = false }: Props) {
+  const { tokens, blanks, cards } = useMemo(() => prepare(problem, fill), [problem, fill])
+  const blankSet = useMemo(() => new Set(blanks), [blanks])
+  const partial = blanks.length < tokens.length
   const [placed, setPlaced] = useState<number[]>([])
   const [typed, setTyped] = useState<Record<number, string>>({})
   const [hint, setHint] = useState(false)
@@ -33,7 +37,7 @@ export function Practice({ problem, position, onAnswered, onNext, onOverride, co
   const justPlaced = useRef<number | null>(null)
 
   const answerText = tokens.map((t) => (t.prefix ? `${t.prefix} ${t.display}` : t.display)).join(' ')
-  const canCheck = placed.length > 0 && placed.every((id) => !cards[id].typed || typed[id]?.trim())
+  const canCheck = (partial ? placed.length === cards.length : placed.length > 0) && placed.every((id) => !cards[id].typed || typed[id]?.trim())
 
   // 入力式カードを置いたらその入力欄にフォーカス
   useEffect(() => {
@@ -109,9 +113,13 @@ export function Practice({ problem, position, onAnswered, onNext, onOverride, co
 
   const check = () => {
     if (!canCheck || result) return
-    const words = placed.map((id) => (cards[id].typed ? typed[id] : cards[id].label))
+    const mine = placed.map((id) => (cards[id].typed ? typed[id] : cards[id].label))
+    // 穴うめのときは、最初から並んでいる語と合わせた文全体で採点する
+    let k = 0
+    const words = partial ? tokens.map((t, i) => (blankSet.has(i) ? mine[k++] : t.prefix ? `${t.prefix} ${t.display}` : t.display)) : mine
     const g = grade(tokens, words)
-    setResult(g)
+    const positions = partial ? g.positions.filter((_, i) => blankSet.has(i)) : g.positions
+    setResult({ ...g, positions })
     onAnswered(g.correct, words.join(' '))
     // 今日の目標に届いたときは、ファンファーレが鳴り終わってから読み上げる
     cancelSpeak.current = whenQuiet(() => speak(answerText))
@@ -146,17 +154,7 @@ export function Practice({ problem, position, onAnswered, onNext, onOverride, co
         .filter(({ got, exp }) => exp && !matches(exp, got))
     : []
 
-  return (
-    <div className="practice">
-      <div className="q-meta">
-        <span className="tag">{problem.tag}</span>
-        <span className="muted small">{position}</span>
-      </div>
-      <p className="ja-prompt">{problem.ja}</p>
-
-      <div className={`answer-area${result ? (result.correct ? ' ok' : ' ng') : ''}`}>
-        {placed.length === 0 && <span className="placeholder">下のカードをタップして英文を組み立てる（置いたカードはドラッグで並べかえ・タップで戻す）</span>}
-        {placed.map((id, i) => {
+  const renderPlaced = (id: number, i: number) => {
           const c = cards[id]
           const state = result ? (result.positions[i] ? ' good' : ' bad') : ''
           if (!c.typed) {
@@ -210,7 +208,29 @@ export function Practice({ problem, position, onAnswered, onNext, onOverride, co
               )}
             </span>
           )
-        })}
+  }
+
+  return (
+    <div className="practice">
+      <div className="q-meta">
+        <span className="tag">{problem.tag}</span>
+        <span className="muted small">{position}</span>
+      </div>
+      <p className="ja-prompt">{problem.ja}</p>
+
+      <div className={`answer-area${result ? (result.correct ? ' ok' : ' ng') : ''}`}>
+        {placed.length === 0 && !partial && <span className="placeholder">下のカードをタップして英文を組み立てる（置いたカードはドラッグで並べかえ・タップで戻す）</span>}
+        {partial
+          ? (() => {
+              let k = 0
+              return tokens.map((t, i) => {
+                if (!blankSet.has(i)) return <span key={`f${i}`} className="fixed-word">{t.prefix ? `${t.prefix} ${t.display}` : t.display}</span>
+                const slot = k++
+                const id = placed[slot]
+                return id === undefined ? <span key={`b${i}`} className="blank-slot" /> : renderPlaced(id, slot)
+              })
+            })()
+          : placed.map((id, i) => renderPlaced(id, i))}
       </div>
 
       {!result && (
