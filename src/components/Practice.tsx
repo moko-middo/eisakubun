@@ -50,8 +50,62 @@ export function Practice({ problem, position, onAnswered, onNext, onOverride, co
   }
   const remove = (id: number) => {
     if (result) return
+    // ドラッグで並べかえた直後のタップは、戻すにしない
+    if (dragged.current) return
     setPlaced((p) => p.filter((x) => x !== id))
   }
+
+  // ── 置いたカードをドラッグして並べかえる（タップは今までどおり戻す） ──
+  const drag = useRef<{ id: number; x: number; y: number; moving: boolean } | null>(null)
+  const dragged = useRef(false)
+  const [dragging, setDragging] = useState<number | null>(null)
+  const startDrag = (id: number, e: React.PointerEvent) => {
+    if (result) return
+    const t = e.target as HTMLElement
+    if (t.closest('input, .chip-x')) return // 入力欄と × はそのまま
+    drag.current = { id, x: e.clientX, y: e.clientY, moving: false }
+    dragged.current = false
+  }
+  useEffect(() => {
+    const move = (e: PointerEvent) => {
+      const d = drag.current
+      if (!d) return
+      if (!d.moving) {
+        if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return
+        d.moving = true
+        dragged.current = true
+        setDragging(d.id)
+      }
+      e.preventDefault()
+      const over = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>('[data-pid]')
+      if (!over) return
+      const target = Number(over.dataset.pid)
+      if (target === d.id) return
+      const r = over.getBoundingClientRect()
+      const after = e.clientX > r.left + r.width / 2
+      setPlaced((p) => {
+        const rest = p.filter((x) => x !== d.id)
+        const at = rest.indexOf(target) + (after ? 1 : 0)
+        const next = [...rest.slice(0, at), d.id, ...rest.slice(at)]
+        return next.join() === p.join() ? p : next
+      })
+    }
+    const up = () => {
+      if (!drag.current) return
+      drag.current = null
+      setDragging(null)
+      // このあと来る click（タップ扱い）を無視してから、もとに戻す
+      window.setTimeout(() => (dragged.current = false), 0)
+    }
+    window.addEventListener('pointermove', move, { passive: false })
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+    return () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+    }
+  }, [])
 
   const check = () => {
     if (!canCheck || result) return
@@ -101,13 +155,19 @@ export function Practice({ problem, position, onAnswered, onNext, onOverride, co
       <p className="ja-prompt">{problem.ja}</p>
 
       <div className={`answer-area${result ? (result.correct ? ' ok' : ' ng') : ''}`}>
-        {placed.length === 0 && <span className="placeholder">下のカードをタップして英文を組み立てる</span>}
+        {placed.length === 0 && <span className="placeholder">下のカードをタップして英文を組み立てる（置いたカードはドラッグで並べかえ・タップで戻す）</span>}
         {placed.map((id, i) => {
           const c = cards[id]
           const state = result ? (result.positions[i] ? ' good' : ' bad') : ''
           if (!c.typed) {
             return (
-              <button key={id} className={`chip placed${state}`} onClick={() => remove(id)}>
+              <button
+                key={id}
+                data-pid={id}
+                className={`chip placed${state}${dragging === id ? ' dragging' : ''}`}
+                onClick={() => remove(id)}
+                onPointerDown={(e) => startDrag(id, e)}
+              >
                 {c.label}
               </button>
             )
@@ -115,7 +175,12 @@ export function Practice({ problem, position, onAnswered, onNext, onOverride, co
           const exp = expectedFor(id)
           const value = typed[id] ?? ''
           return (
-            <span key={id} className={`chip typed placed${state}`}>
+            <span
+              key={id}
+              data-pid={id}
+              className={`chip typed placed${state}${dragging === id ? ' dragging' : ''}`}
+              onPointerDown={(e) => startDrag(id, e)}
+            >
               {c.prefix && <span className="prefix">{c.prefix}</span>}
               <input
                 ref={(el) => {

@@ -1616,3 +1616,20 @@ button:disabled {
 .mistakes-examples p {
   margin: 0;
 }
+
+/* 置いたカードのドラッグ（並べかえ） */
+.answer-area .chip.placed {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.answer-area .chip.placed input {
+  touch-action: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.chip.placed.dragging {
+  opacity: 0.6;
+  outline: 2px dashed var(--primary);
+  transform: scale(1.06);
+}
