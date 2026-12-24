@@ -25,6 +25,8 @@ const ALL = 'すべて'
 const REVIEW = '苦手ノート'
 /** 最初は英作文待ちの一番古いドリルを出す */
 const NEWEST = DRILLS[0]?.label ?? ALL
+/** 開いたときの出題範囲。英作文待ちのドリルがないときは苦手ノート */
+const START = DRILLS.length ? NEWEST : REVIEW
 /** ファイルが残っている問題。苦手ノートの問題は、ファイルが消えてもコピーから引く */
 const FILE_PROBLEMS = new Map(ALL_PROBLEMS.map((p) => [p.id, p]))
 
@@ -88,7 +90,7 @@ const newSession = (f: string, noteIds: Set<string>, lookup: Map<string, Problem
 /** 保存しておいたセッションを今の問題に合わせる（新しいドリルが届いていたら、そのドリルから始める） */
 function restore(saved: Session, lookup: Map<string, Problem>): Session {
   if (saved.filter === '間違えた問題') saved = { ...saved, filter: REVIEW } // 以前の名前
-  if (saved.filter === ALL) saved = { ...saved, filter: NEWEST } // 「すべてのドリル」はなくした
+  if (saved.filter === ALL) saved = { ...saved, filter: START } // 「すべてのドリル」はなくした
   if (saved.ids.every((id) => lookup.has(id))) return saved
   // 消えた問題（MD が消えた・書き換わった）は飛ばす
   const done = saved.ids.slice(0, saved.index).filter((id) => lookup.has(id)).length
@@ -132,7 +134,7 @@ export default function App() {
   const fresh = useRef<Session | null>(null)
   const session = useMemo(() => {
     if (!savedSession || savedSession.newest !== NEWEST) {
-      fresh.current ??= newSession(NEWEST, noteIds, lookup, answeredIds)
+      fresh.current ??= newSession(START, noteIds, lookup, answeredIds)
       return fresh.current
     }
     return restore(savedSession, lookup)
@@ -238,7 +240,8 @@ export default function App() {
       setSession({ ...session, index: session.index + 1 })
       return
     }
-    if (!current && PROBLEMS.length > 0 && session.filter === REVIEW) {
+    // 英作文待ちのドリルが 0 本でも、苦手ノートの問題はコピーから出す
+    if (!current && session.filter === REVIEW) {
       const batch = nextBatch(session, logs, noteIds, lookup)
       if (batch.length)
         setSession({ ...session, ids: [...session.ids, ...batch], endlessFrom: session.endlessFrom ?? session.ids.length })
@@ -416,7 +419,7 @@ export default function App() {
           ) : (
             <div className="done">
               <p>
-                {PROBLEMS.length === 0
+                {PROBLEMS.length === 0 && session.filter !== REVIEW
                   ? '英作文待ちのドリルがありません。聞き取りドリルで 20 文全部聞き終わったドリルが、ここに出ます。'
                   : allDone && session.filter === REVIEW
                     ? '🎉 苦手ノートを全部卒業しました！'
