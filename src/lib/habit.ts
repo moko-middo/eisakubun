@@ -20,6 +20,10 @@ export interface Daily {
   doneToday: boolean
 }
 
+/** 目標を 10 問から 20 問にした日。これより前の日は、もとの 10 問で数える（前の日のお金や連続記録が変わらないように） */
+export const GOAL_FROM = '2026-12-25'
+export const goalOn = (day: string, goal: number) => (day < GOAL_FROM ? 10 : goal)
+
 export function daily(logs: AnswerLog[], goal: number, now = new Date()): Daily {
   const counts = new Map<string, number>()
   for (const l of logs) {
@@ -27,7 +31,7 @@ export function daily(logs: AnswerLog[], goal: number, now = new Date()): Daily 
     counts.set(day, (counts.get(day) ?? 0) + 1)
   }
   const today = localDate(now)
-  const reached = (day: string) => (counts.get(day) ?? 0) >= goal
+  const reached = (day: string) => (counts.get(day) ?? 0) >= goalOn(day, goal)
   const doneToday = reached(today)
   let streak = 0
   for (let n = doneToday ? 0 : 1; reached(daysBefore(today, n)); n++) streak++

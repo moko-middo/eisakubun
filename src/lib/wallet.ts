@@ -1,5 +1,5 @@
 import type { AnswerLog } from '../types'
-import { localDate } from './habit'
+import { goalOn, localDate } from './habit'
 
 /**
  * ごほうび貯金。解いた記録からかせいだお金を計算し、使ったお金・もらったボーナスは別に記録する。
@@ -107,14 +107,15 @@ export function earnings(logs: AnswerLog[], goal: number): DayEarning[] {
     const { count, correct } = byDay.get(date)!
     const lines: Line[] = []
     if (correct) lines.push({ label: `正解 ${correct}問`, amount: correct * EARN.correct })
-    if (count >= goal) {
+    const g = goalOn(date, goal)
+    if (count >= g) {
       streak = lastGoalDay === prevDate(date) ? streak + 1 : 1
       lastGoalDay = date
       lines.push({ label: '今日の目標達成', amount: EARN.goal })
       lines.push({ label: `${streak}日連続ボーナス`, amount: Math.min(EARN.streakPerDay * streak, EARN.streakMax) })
       if (correct / count >= ACCURACY_LINE)
         lines.push({ label: `正答率 ${Math.round((correct / count) * 100)}%`, amount: EARN.accuracy })
-      const extra = Math.floor((count - goal) / 10)
+      const extra = Math.floor((count - g) / 10)
       if (extra > 0) lines.push({ label: `たくさんやった（+${extra * 10}問）`, amount: extra * EARN.extra })
       if (streak % MONTH === 0) lines.push({ label: `🎉 ${streak}日連続達成`, amount: EARN.month })
     }
