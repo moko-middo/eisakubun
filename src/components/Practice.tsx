@@ -26,7 +26,9 @@ interface Props {
 
 
 export function Practice({ problem, position, onAnswered, onNext, onOverride, combo, newBest, badge, bonuses, fill = false }: Props) {
-  const { tokens, blanks, cards } = useMemo(() => prepare(problem, fill), [problem, fill])
+  // カードの並びは、問題が変わったときだけ作り直す（同期などで同じ問題が読み直されても、並べ途中のカードが入れかわらないように）
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const { tokens, blanks, cards } = useMemo(() => prepare(problem, fill), [problem.id, fill])
   const blankSet = useMemo(() => new Set(blanks), [blanks])
   const partial = blanks.length < tokens.length
   const [placed, setPlaced] = useState<number[]>([])
