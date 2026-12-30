@@ -1,5 +1,5 @@
 // Gemini に分析してもらう（分析タブの「間違いのくせ」）
-// キーは、聞き取りドリルかスピーキング練習（同じサイト）で入れたものを使う（このブラウザの中にだけある）
+// キーは、英聴解ドリルか英独話ドリル（同じサイト）で入れたものを使う（このブラウザの中にだけある）
 
 const MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest']
 const KEY = 'listening.geminiKey'
@@ -14,7 +14,7 @@ const read = (k: string): string => {
   }
 }
 
-/** 聞き取りドリルのキー → スピーキング練習のキーの順 */
+/** 英聴解ドリルのキー → 英独話ドリルのキーの順 */
 export const getGeminiKey = () => read(KEY) || read(SPEAKING_KEY)
 
 export class GeminiError extends Error {}
@@ -26,7 +26,7 @@ const textOf = (data: unknown) =>
 /** 1 回呼ぶ。混んでいる・止まったときは次のモデルへ */
 export async function callGemini(prompt: string): Promise<string> {
   const key = getGeminiKey()
-  if (!key) throw new GeminiError('Gemini のキーがありません（聞き取りドリルかスピーキング練習の設定で入れてください）')
+  if (!key) throw new GeminiError('Gemini のキーがありません（英聴解ドリルか英独話ドリルの設定で入れてください）')
   let last = ''
   for (const model of MODELS) {
     // 考える設定は世代で書き方が違うので、だめなら外して頼み直す
@@ -50,7 +50,7 @@ export async function callGemini(prompt: string): Promise<string> {
           break
         }
         last = `${model}: ${res.status}`
-        if (res.status === 401 || res.status === 403) throw new GeminiError('Gemini のキーが使えません（聞き取りドリルの設定で確認してください）')
+        if (res.status === 401 || res.status === 403) throw new GeminiError('Gemini のキーが使えません（英聴解ドリルの設定で確認してください）')
         if (res.status === 400 && thinking) continue
         break
       } catch (e) {

@@ -1,10 +1,10 @@
 /**
  * 毎日のドリル（MD）は、非公開リポジトリ moko-middo/eisakubun-data の drills/ に置いてある。
  * 同期の鍵で読み、この端末に保存しておく（電波がないときも、保存した分で解ける）。
- * 聞き取りドリル（moko-middo/listening）も同じ場所を読む。
+ * 英聴解ドリル（moko-middo/listening）も同じ場所を読む。
  *
- * 英作文に出すのは、聞き取りドリルで 20 文全部聞き終わったドリル（流れ: 毎朝届く → 聞き取り → 英作文 → 消える）。
- * 聞いた文は、この端末の聞き取りドリルの記録（listening.logs）と、eisakubun-data の listening.json の両方から見る。
+ * 英作文に出すのは、英聴解ドリルで 20 文全部聞き終わったドリル（流れ: 毎朝届く → 聞き取り → 英作文 → 消える）。
+ * 聞いた文は、この端末の英聴解ドリルの記録（listening.logs）と、eisakubun-data の listening.json の両方から見る。
  */
 import { parseDrill } from './drill'
 
@@ -24,7 +24,7 @@ const readJson = <T,>(key: string, fallback: T): T => {
   }
 }
 
-/** 聞き取りドリルで聞いた問題（ドリル名-番号） */
+/** 英聴解ドリルで聞いた問題（ドリル名-番号） */
 export function listenedIds(): Set<string> {
   const local = readJson<{ problemId?: string }[]>(LISTENING_LOGS, []).map((l) => String(l.problemId))
   return new Set([...readJson<string[]>(HEARD_KEY, []), ...local])

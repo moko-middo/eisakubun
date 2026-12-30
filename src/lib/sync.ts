@@ -26,7 +26,7 @@ const LISTS: Record<string, (x: Record<string, unknown>) => string> = {
   'sakubun.snapshots': (x) => String(x.id),
   'sakubun.drillMeta': (x) => String(x.name),
   'sakubun.overrides': (x) => String(x.id),
-  // 聞き取りの記録と単語メモは、聞き取りドリル（moko-middo/listening）の listening.json に移った
+  // 聞き取りの記録と単語メモは、英聴解ドリル（moko-middo/listening）の listening.json に移った
 }
 const VALUES = ['sakubun.goal', 'sakubun.progos', 'sakubun.fill']
 const MAXES = ['sakubun.bestCombo']

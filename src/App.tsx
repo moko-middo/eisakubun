@@ -420,7 +420,7 @@ export default function App() {
             <div className="done">
               <p>
                 {PROBLEMS.length === 0 && session.filter !== REVIEW
-                  ? '英作文待ちのドリルがありません。聞き取りドリルで 20 文全部聞き終わったドリルが、ここに出ます。'
+                  ? '英作文待ちのドリルがありません。英聴解ドリルで 20 文全部聞き終わったドリルが、ここに出ます。'
                   : allDone && session.filter === REVIEW
                     ? '🎉 苦手ノートを全部卒業しました！'
                     : allDone
